@@ -1,0 +1,25 @@
+{
+  "name": "akiba",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test smoke.mjs",
+    "assets": "tailwindcss -i theme.css -o public/site.css --minify && cp node_modules/@lottiefiles/lottie-player/dist/lottie-player.js public/player.js",
+    "dev": "npm run assets && next dev --webpack",
+    "build": "npm run assets && next build --webpack",
+    "start": "next start"
+  },
+  "license": "SEE-LICENSE-IN-LICENSE.md",
+  "dependencies": {
+    "@lottiefiles/lottie-player": "^2.0.12",
+    "@neondatabase/serverless": "^1.2.2",
+    "@tailwindcss/cli": "^4.3.5",
+    "next": "^16.5.3",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "stripe": "^23.4.0",
+    "tailwindcss": "^4.3.5"
+  },
+  "private": true
+}

@@ -1,0 +1,55 @@
+@import "tailwindcss" source(none);
+@source "./content";
+@source "./pages";
+@theme {
+  --color-white: #ffffff;
+  --color-pink: #ff90e8;
+  --color-purple: #90a8ed;
+  --color-green: #23a094;
+  --color-orange: #ffc900;
+  --color-red: #dc341e;
+  --color-yellow: #f1f333;
+  --color-violet: #b23386;
+  --color-gray: #f4f4f0;
+  --color-dark-gray: #242423;
+}
+@font-face {
+  font-family: Favorit;
+  src: url(/fonts/ABCFavorit-Regular.woff2);
+}
+@font-face {
+  font-family: Favorit;
+  font-weight: bold;
+  src: url(/fonts/ABCFavorit-Bold.woff2);
+}
+body {
+  font-family: Favorit, sans-serif;
+  letter-spacing: -0.025em;
+}
+.store :is(input, textarea, button, .btn) {
+  padding: 0.8rem 1rem;
+  border: 1px solid;
+  border-radius: 4px;
+  background: white;
+}
+.store :is(button, .btn) {
+  background: black;
+  color: white;
+  cursor: pointer;
+  border-color: black;
+  text-align: center;
+}
+.store :is(button, .btn):hover {
+  background: #ff90e8;
+  color: black;
+  box-shadow: 4px 4px;
+}
+.store form {
+  display: grid;
+  gap: 1rem;
+}
+.store h1 {
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 1.15;
+  margin-bottom: 2rem;
+}
