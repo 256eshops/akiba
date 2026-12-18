@@ -8,6 +8,91 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
+import { appOrigin } from "./lib/app-origin.mjs";
+
+const vercel = {
+  VERCEL: "1",
+  VERCEL_ENV: "production",
+  VERCEL_PROJECT_PRODUCTION_URL: "shop.vercel.app",
+  VERCEL_URL: "shop-preview.vercel.app",
+};
+
+test("Production and preview use their respective Vercel domains", () => {
+  assert.equal(appOrigin(vercel), "https://shop.vercel.app");
+  assert.equal(
+    appOrigin({ ...vercel, VERCEL_ENV: "preview" }),
+    "https://shop-preview.vercel.app",
+  );
+  assert.equal(
+    appOrigin({ ...vercel, APP_URL: " shop.example.com/ " }),
+    "https://shop.example.com",
+  );
+  assert.equal(
+    appOrigin({ ...vercel, APP_URL: "https://shop.example.com/" }),
+    "https://shop.example.com",
+  );
+  assert.equal(appOrigin({}), "http://localhost:3000");
+  for (const APP_URL of [
+    "http://shop.example.com",
+    "http://localhost:3000",
+    "https://shop.example.com/login",
+    "https://owner@shop.example.com",
+  ])
+    assert.equal(appOrigin({ ...vercel, APP_URL }), null);
+});
+
+test("Vercel sign-in reports only invalid settings and never outputs values", async (t) => {
+  const port = 14500 + Math.floor(Math.random() * 5000);
+  const base = "http://127.0.0.1:" + port;
+  const key = randomUUID(),
+    password = randomUUID().slice(0, 20);
+  const server = spawn(
+    process.execPath,
+    [
+      "node_modules/next/dist/bin/next",
+      "start",
+      "-H",
+      "127.0.0.1",
+      "-p",
+      String(port),
+    ],
+    {
+      env: {
+        ...process.env,
+        ...vercel,
+        APP_URL: "",
+        WORKOS_CLIENT_ID: "",
+        WORKOS_COOKIE_PASSWORD: password,
+        WORKOS_API_KEY: key,
+        SUPABASE_DB_URL: "",
+        DATABASE_URL: "",
+      },
+    },
+  );
+  let logs = "";
+  server.stderr.on("data", (chunk) => {
+    logs += chunk;
+  });
+  t.after(() => server.kill());
+  let response;
+  for (let i = 0; i < 80; i++) {
+    try {
+      response = await fetch(base + "/login", { redirect: "manual" });
+      break;
+    } catch {
+      await delay(125);
+    }
+  }
+  assert.equal(response?.status, 503);
+  const body = await response.text();
+  assert.match(body, /WORKOS_CLIENT_ID is missing/);
+  assert.match(body, /WORKOS_COOKIE_PASSWORD must be at least 32/);
+  assert.match(body, /SUPABASE_DB_URL is missing/);
+  assert.doesNotMatch(body, /APP_URL|WORKOS_API_KEY/);
+  for (const secret of [key, password])
+    assert.ok(!(body + logs).includes(secret));
+});
+
 test("Public pages, seller, private delivery and buyer", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "akiba-"));
   const port = 3500 + Math.floor(Math.random() * 10000);

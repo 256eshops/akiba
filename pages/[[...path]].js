@@ -1,3 +1,4 @@
+import { appOrigin } from "../lib/app-origin.mjs";
 import fs from "node:fs";
 import Head from "next/head";
 import Script from "next/script";
@@ -97,11 +98,7 @@ export async function getServerSideProps({ params, req, res, query }) {
           : "Weekly creator earnings example from the original Gumroad site.",
       );
   }
-  const origin =
-    process.env.APP_URL ||
-    (process.env.VERCEL_URL
-      ? "https://" + process.env.VERCEL_URL
-      : "http://localhost:3000");
+  const origin = appOrigin() || "";
   return {
     props: {
       info,

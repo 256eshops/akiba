@@ -4,6 +4,7 @@ import { startSession } from "../../../lib/sessions";
 import {
   authenticateSession,
   authKit,
+  authIssues,
   authOrigin,
   authCookie,
 } from "../../../lib/workos";
@@ -24,19 +25,28 @@ export default async function handler(req, res) {
   const { flow, code, state } = req.query;
   if (!["login", "signup", "callback"].includes(flow))
     return res.status(404).end();
-  const kit = authKit();
-  if (!kit)
-    return res
-      .status(503)
-      .send(
-        "WorkOS sign-in is not configured. Check APP_URL, WORKOS_CLIENT_ID, WORKOS_API_KEY and WORKOS_COOKIE_PASSWORD.",
-      );
+  const issues = authIssues();
   if (
     process.env.VERCEL &&
-    !process.env.SUPABASE_DB_URL &&
-    !process.env.DATABASE_URL
+    !process.env.SUPABASE_DB_URL?.trim() &&
+    !process.env.DATABASE_URL?.trim()
   )
-    return res.status(503).send("Configure SUPABASE_DB_URL to enable sign-in.");
+    issues.push("SUPABASE_DB_URL is missing.");
+  if (issues.length) {
+    // Only fixed validation messages are safe to show or log here.
+    console.error("Sign-in configuration", issues);
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.status(503).send(`<!doctype html>
+      <html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>Sign-in unavailable</title>
+      <main style="font:1rem/1.6 system-ui;max-width:34rem;margin:8vh auto;padding:1rem;overflow-wrap:anywhere">
+        <h1>Sign-in unavailable</h1>
+        <ul>${issues.map((message) => "<li>" + message + "</li>").join("")}</ul>
+        <p>Site owners can update the settings for this deployment and redeploy.</p>
+        <a href="/">Return home</a>
+      </main></html>`);
+  }
+  const kit = authKit();
   if (flow !== "callback") {
     const pkce = await kit.getAuthorizationUrlWithPKCE({
       provider: "authkit",

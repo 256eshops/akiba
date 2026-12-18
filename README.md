@@ -54,7 +54,11 @@ The tests start a separate production server and temporary SQLite database. They
 
 ## Deploy to Vercel
 
-Use the akiba branch, Next.js preset, Node.js 24, **akiba** root directory and default build settings. Use a different database and separate test credentials for each environment. Store credentials only in environment settings.
+Use the main branch, Next.js preset, Node.js 24, repository root (`./`) and default build settings. Use a different database and separate test credentials for each environment. Store credentials only in environment settings.
+
+Set variables under **Settings → Environment Variables** for the deployment you are testing. The main domain uses **Production**. After saving changes, create a new deployment. Existing deployments retain their previous settings. Visit `/login` to identify missing settings or a short cookie password. The error page and function logs omit values.
+
+Set `APP_URL` to the exact site origin (for example, `https://shop.example.com`). Use the same domain in your browser and the WorkOS redirect URI. A bare domain is treated as HTTPS. With an empty `APP_URL`, production uses `VERCEL_PROJECT_PRODUCTION_URL` when available, falling back to `VERCEL_URL`. Previews use `VERCEL_URL`. Enable Vercel system environment variables for automatic detection.
 
 | Variable | Purpose |
 | --- | --- |
