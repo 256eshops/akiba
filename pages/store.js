@@ -30,7 +30,7 @@ const menu = [
 const settings = [
   ["Settings", "/settings"],
   ["Profile", "/profile"],
-  ["Password", "/settings/password"],
+  ["Security", "/settings/password"],
   ["Team", "/settings/team"],
   ["Payout method", "/settings/payments"],
   ["Social connections", "/settings/social_connections"],
@@ -45,9 +45,6 @@ export default function Store(props) {
     "social_connections",
     "advanced",
     "password",
-    "forgot",
-    "login",
-    "signup",
   ].includes(view);
   const shop = [
     "discover",
@@ -67,65 +64,8 @@ export default function Store(props) {
       "creator",
       "library",
       "wishlists",
-      "login",
-      "signup",
-      "forgot",
       "charge",
     ].includes(view);
-  if (["signup", "login", "forgot"].includes(view))
-    return (
-      <div className="store flex">
-        <Head>
-          <title>
-            {view === "login"
-              ? "Log in"
-              : view === "signup"
-                ? "Sign up"
-                : "Reset password"}{" "}
-            | Gumroad
-          </title>
-        </Head>
-        <div className="flex-1 min-w-0">
-          <header className="border-b p-8 sm:p-16">
-            <div className="flex justify-between items-center">
-              <a href="/">
-                <img src="/images/logo.svg" alt="Gumroad" width="165" />
-              </a>
-              <a
-                className="underline"
-                href={
-                  (view === "login" ? "/signup" : "/login") +
-                  "?" +
-                  new URLSearchParams({
-                    next: props.next,
-                    product: props.product,
-                  })
-                }
-              >
-                {view === "login" ? "Sign up" : "Log in"}
-              </a>
-            </div>
-            <h1 className="mt-12">
-              {view === "login"
-                ? "Log in"
-                : view === "signup"
-                  ? "Start selling"
-                  : "Reset password"}
-            </h1>
-          </header>
-          <main>
-            <Account {...props} />
-          </main>
-        </div>
-        <div className="relative hidden w-[40vw] border-l lg:block">
-          <img
-            src="/images/auth/background.png"
-            alt=""
-            className="absolute inset-0 size-full object-cover"
-          />
-        </div>
-      </div>
-    );
   const Component = account ? Account : shop ? Shop : Business;
   return (
     <div className={"store " + (seller ? "seller" : "")}>

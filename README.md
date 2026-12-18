@@ -13,9 +13,34 @@ npm run dev
 
 Open the site on port 3000. The default database is `akiba.sqlite`. To use a different file, set `SQLITE_FILE`. Existing Akiba orders are copied to the receipt ledger on startup. This does not import the Rails database.
 
-Create a seller account, create a product and save it as a draft. Open the editor to attach a file up to 2 MiB, add any versions on separate lines and publish it. Visit the product from another browser, add it to the cart and check out. Guest purchases stay in the browser for 30 days. Sign up or log in with the same email on that device to claim them. Memberships require an account.
+After configuring WorkOS below, create a seller account, create a product and save it as a draft. Open the editor to attach a file up to 2 MiB, add any versions on separate lines and publish it. Visit the product from another browser, add it to the cart and check out. Guest purchases stay in the browser for 30 days. Sign up or log in with the same email on that device to claim them. Memberships require an account.
 
-Free purchases work without payment credentials. Use `DEMO_CHECKOUT=1 SQLITE_FILE=demo.sqlite npm run dev` to simulate paid orders using disposable local data. Simulation is disabled when VERCEL or DATABASE_URL is present. After editing utility classes, run `npm run assets` to regenerate the stylesheet.
+Free purchases work without payment credentials. Use `DEMO_CHECKOUT=1 SQLITE_FILE=demo.sqlite npm run dev` to simulate paid orders using disposable local data. Simulation is disabled on Vercel and with either PostgreSQL URL configured. After editing utility classes, run `npm run assets` to regenerate the stylesheet.
+
+## WorkOS AuthKit
+
+1. Copy [`.env.example`](.env.example) to `.env.local` and enter the client ID and API key from the same WorkOS environment. Generate `WORKOS_COOKIE_PASSWORD` with `openssl rand -hex 32`. Keep this value stable across instances. Rotating it invalidates sessions.
+2. In WorkOS, enable AuthKit, require email verification and choose the login methods. Use these URLs for the local environment. For production, replace `http://localhost:3000` with the exact HTTPS origin in `APP_URL`.
+
+   | WorkOS setting | Local URL |
+   | --- | --- |
+   | Redirect URI | `http://localhost:3000/api/auth/callback` |
+   | Sign-in endpoint | `http://localhost:3000/login` |
+   | Sign-out redirect | `http://localhost:3000/` |
+
+3. Restart the server. Visit `/signup`, finish verification, then check that `/dashboard` loads. Sign out, then return through `/login`. Use the same hostname as `APP_URL` throughout the flow so the browser can return the state cookie. Configure a separate WorkOS environment and credentials for production.
+
+AuthKit handles sign-in, registration and password recovery. Account routes require a verified email. Without credentials the sign-in endpoints return 503. There is no local password login. The browser holds an opaque HttpOnly cookie for up to 30 days. The server stores the sealed WorkOS session and checks it on authenticated requests. Settings → Advanced signs out other devices.
+
+On an existing Akiba SQLite database, the first matching verified WorkOS email links an unlinked member and preserves the local ID. Later sign-ins use the WorkOS user ID. Old password hashes, passkeys and session records are ignored. Back up existing data before upgrading. Existing local credentials do not transfer to WorkOS.
+
+## Connect Supabase when ready
+
+1. Create a Supabase project for this environment. Run the [initial migration](supabase/migrations/20260601000000_akiba.sql) once in its SQL Editor. This creates a private `akiba` schema. Keep it out of the Data API's exposed schemas. The app uses PostgreSQL directly and WorkOS handles identity.
+2. In **Connect**, copy the **Transaction pooler** PostgreSQL URI (port 6543). Substitute the URL-encoded database password. Set `SUPABASE_DB_URL` in the server environment. The app uses verified TLS. If needed, set `SUPABASE_CA_CERT` to the database root certificate in PEM format. The database role needs schema usage and table read/write privileges.
+3. Restart locally or redeploy on Vercel. Sign in and create a draft, then verify the member and product rows in the `akiba` schema. Leave all database and WorkOS secrets out of browser code. Supabase client keys are unnecessary.
+
+Local development uses SQLite when both database URLs are empty. `DATABASE_URL` is a fallback for the same PostgreSQL schema. Switching databases starts with the data in the selected database. This migration does not copy SQLite, earlier public-schema PostgreSQL, or Rails data. Vercel requires a configured database for sign-in and commerce.
 
 ## Production checks
 
@@ -25,7 +50,7 @@ npm test
 npm start
 ```
 
-The tests start a separate production server and temporary SQLite database. They exercise route behavior, seller and buyer accounts, cart pricing, delivery, guest purchases, team invitations, read APIs, membership events, signed Stripe test webhooks and refunds. They do not call payment or mail providers.
+The tests start a separate production server and temporary SQLite database. They exercise route behavior, seller and buyer accounts, cart pricing, delivery, guest purchases, team invitations, read APIs, membership events, signed Stripe test webhooks and refunds. A test-only HTTP fixture simulates WorkOS responses and signs temporary access tokens. The tests use the official SDK without contacting live WorkOS, payment or mail services.
 
 ## Deploy to Vercel
 
@@ -33,11 +58,14 @@ Use the akiba branch, Next.js preset, Node.js 24, **akiba** root directory and d
 
 | Variable | Purpose |
 | --- | --- |
-| DATABASE_URL | Required on Vercel for account and commerce routes. Use a dedicated Neon Postgres database. The runtime creates tables and indexes on first use. |
-| APP_URL | Canonical HTTPS origin without a trailing slash. Use the actual site origin for passkeys, invitation links, password reset and Stripe redirects. Defaults locally to http://localhost:3000. |
+| SUPABASE_DB_URL | Supabase PostgreSQL transaction pooler URI. Apply the migration before first use. |
+| SUPABASE_CA_CERT | Optional PEM root certificate for database TLS. |
+| APP_URL | Canonical HTTPS origin without a trailing slash for AuthKit, invitation links and Stripe redirects. |
+| WORKOS_CLIENT_ID, WORKOS_API_KEY | AuthKit environment credentials. |
+| WORKOS_COOKIE_PASSWORD | Server-only random secret of at least 32 characters for sealing sessions. |
 | STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET | Configure both for paid checkout. Enable Stripe Connect Express and the customer portal in Stripe test mode first. |
 | STRIPE_TAX | Set to 1 only after configuring Stripe Tax. Automatic calculation does not register the operator or remit taxes. |
-| RESEND_API_KEY, MAIL_FROM | Optional. Requires APP_URL and a verified sender for password recovery and optional broadcasts to consenting followers. |
+| RESEND_API_KEY, MAIL_FROM | Optional. Requires APP_URL and a verified sender for optional broadcasts to consenting followers. |
 | PREV_WEEK_PAYOUT_USD | Optional homepage number. Without it the original fallback is labelled as an example. |
 | SELL_3D_ENABLED | Set to false to hide the 3D page. |
 

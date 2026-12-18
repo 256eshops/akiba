@@ -20,11 +20,16 @@ const aliases = {
 export default {
   outputFileTracingRoot: process.cwd(),
   outputFileTracingIncludes: {
-    "/**": ["./content/*.html", "./data/help/*.html", "./data/blog/*.html"],
+    "/**": [
+      "./supabase/migrations/*.sql",
+      "./content/*.html",
+      "./data/help/*.html",
+      "./data/blog/*.html",
+    ],
   },
   agentRules: false,
   experimental: { cpus: 2, agentUpgrade: false },
-  serverExternalPackages: ["stripe", "@neondatabase/serverless"],
+  serverExternalPackages: ["stripe", "pg", "@workos-inc/node"],
   async redirects() {
     return Object.entries(aliases).map(([source, destination]) => ({
       source,
@@ -43,8 +48,8 @@ export default {
           source: "/:client(muse|claude|chatgpt|cursor|antigravity)",
           destination: "/mcp",
         },
-        { source: "/login/passkey/options", destination: "/api/passkey" },
-        { source: "/login/passkey", destination: "/api/passkey" },
+        { source: "/login", destination: "/api/auth/login" },
+        { source: "/signup", destination: "/api/auth/signup" },
         { source: "/cart_items_count", destination: "/api/count" },
         { source: "/cart_items_count.json", destination: "/api/count" },
         {
@@ -53,11 +58,11 @@ export default {
         },
         {
           source: "/users/forgot_password/new",
-          destination: "/store?view=forgot",
+          destination: "/api/auth/login",
         },
         {
           source:
-            "/:view(login|signup|discover|dashboard|library|products|sales|checkout|customers|payouts|affiliates|collaborators|followers|emails|workflows|wishlists|settings|profile|charge|widgets)",
+            "/:view(discover|dashboard|library|products|sales|checkout|customers|payouts|affiliates|collaborators|followers|emails|workflows|wishlists|settings|profile|charge|widgets)",
           destination: "/store?view=:view",
         },
         { source: "/products/new", destination: "/store?view=edit&id=new" },

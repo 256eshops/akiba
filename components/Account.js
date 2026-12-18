@@ -1,104 +1,27 @@
-import Passkey from "./Passkey";
 import { Cards, Form } from "./Shared";
 export default function Account({
   view,
   user,
-  product,
-  next,
   profile,
   rows,
   referrer,
   following,
   mail,
-  token,
-  keys,
-  sent,
 }) {
-  const signup = view === "signup";
-  if (view === "login" || signup)
+  if (view === "password")
     return (
-      <section className="auth">
-        {!signup && <Passkey next={next} />}
-        <Form
-          action={view}
-          fields={{ product, next }}
-          label={signup ? "Create account" : "Log in"}
-        >
-          <label>
-            Email
-            <input
-              required
-              name="email"
-              type="email"
-              placeholder="Email address"
-            />
-          </label>
-          <label>
-            Password
-            <input
-              required
-              name="password"
-              minLength="8"
-              type="password"
-              placeholder="Password (8+ characters)"
-            />
-          </label>
-          {!signup && (
-            <a href="/users/forgot_password/new">Forgot your password?</a>
-          )}
-        </Form>
-      </section>
-    );
-  if (view === "forgot" || view === "password")
-    return (
-      <section className="auth">
-        {view === "password" && (
-          <>
-            <h1>Password and passkeys</h1>
-            <Passkey register />
-            {keys.map((k) => (
-              <Form
-                key={k.id}
-                action="passkey"
-                fields={{ remove: k.id }}
-                label="Remove passkey"
-              >
-                Registered{" "}
-                {new Date(Number(k.created)).toISOString().slice(0, 10)}
-              </Form>
-            ))}
-          </>
-        )}
-        {sent ? (
-          <p>Check your email for a reset link if you have an account.</p>
-        ) : view === "forgot" && !token ? (
-          <Form action="reset" label="Send reset link">
-            <input required type="email" name="email" placeholder="Email" />
-          </Form>
-        ) : (
-          <Form
-            action={token ? "recover" : "password"}
-            fields={{ token }}
-            label="Save and log in again"
-          >
-            {!token && (
-              <input
-                type="password"
-                required
-                name="current"
-                placeholder="Current password"
-              />
-            )}
-            <input
-              type="password"
-              required
-              minLength="8"
-              name="password"
-              placeholder="New password"
-            />
-          </Form>
-        )}
-      </section>
+      <>
+        <h1>Account security</h1>
+        <section className="panel pad">
+          <p>Signed in as {user.email} through WorkOS.</p>
+          <p>
+            To reset a password, sign out and choose “Forgot password” on the
+            WorkOS sign-in page.
+          </p>
+          <Form action="logout" label="Sign out" />
+          <a href="/settings/advanced">Manage other devices</a>
+        </section>
+      </>
     );
   if (view === "advanced")
     return (

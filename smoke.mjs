@@ -13,9 +13,20 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   const port = 3500 + Math.floor(Math.random() * 10000);
   const base = "http://127.0.0.1:" + port;
   const secret = randomUUID();
+  const legacy = { id: randomUUID(), email: "legacy@example.org" };
+  const initial = new DatabaseSync(join(dir, "test.sqlite"));
+  initial.exec(
+    "CREATE TABLE members(id text primary key,email text unique,hash text)",
+  );
+  initial
+    .prepare("INSERT INTO members VALUES(?,?,?)")
+    .run(legacy.id, legacy.email, "obsolete");
+  initial.close();
   const server = spawn(
     process.execPath,
     [
+      "--require",
+      "./tests/workos-fixture.cjs",
       "node_modules/next/dist/bin/next",
       "start",
       "-H",
@@ -30,6 +41,11 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         VERCEL: "",
         RESEND_API_KEY: "",
         DATABASE_URL: "",
+        SUPABASE_DB_URL: "",
+        WORKOS_API_KEY: "sk_test_" + randomUUID(),
+        WORKOS_CLIENT_ID: "client_fixture",
+        WORKOS_COOKIE_PASSWORD: randomUUID(),
+        APP_URL: base,
         STRIPE_SECRET_KEY: secret,
         STRIPE_WEBHOOK_SECRET: secret,
         SQLITE_FILE: join(dir, "test.sqlite"),
@@ -80,15 +96,104 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     assert.equal(r.status, status, action);
     return r.headers.get("set-cookie")?.split(";")[0];
   }
-  const account = () => ({
-    email: randomUUID() + "@example.org",
-    password: randomUUID(),
-  });
+  async function begin(flow, { email, next = "" }) {
+    const res = await fetch(
+      base + "/" + flow + "?next=" + encodeURIComponent(next),
+      { redirect: "manual" },
+    );
+    assert.equal(res.status, 303, await res.text());
+    const url = new URL(res.headers.get("location"));
+    assert.equal(url.origin, "https://api.workos.com");
+    const params = url.searchParams;
+    assert.equal(params.get("provider"), "authkit");
+    assert.equal(
+      params.get("screen_hint"),
+      flow === "signup" ? "sign-up" : "sign-in",
+    );
+    assert.equal(params.get("redirect_uri"), base + "/api/auth/callback");
+    assert.equal(params.get("code_challenge_method"), "S256");
+    const code = Buffer.from(
+      JSON.stringify({ email, challenge: params.get("code_challenge") }),
+    ).toString("base64url");
+    const state = params.get("state");
+    const cookie = res.headers.get("set-cookie").split(";")[0];
+    return (extra = "", value = state) =>
+      fetch(
+        base +
+          "/api/auth/callback?" +
+          new URLSearchParams({ code, state: value }),
+        {
+          headers: { cookie: [cookie, extra].filter(Boolean).join("; ") },
+          redirect: "manual",
+        },
+      );
+  }
+  async function signIn(flow, account, extra = "") {
+    const callback = await begin(flow, account);
+    const res = await callback(extra);
+    assert.equal(res.status, 303, await res.text());
+    assert.equal(
+      res.headers.get("location"),
+      account.next === "/checkout" ? "/checkout" : "/dashboard",
+    );
+    const cookie = res.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("session="));
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Lax/i);
+    return cookie.split(";")[0];
+  }
+  const account = () => ({ email: randomUUID() + "@example.org" });
+  await t.test(
+    "WorkOS callback checks verification, PKCE, state and replay",
+    async () => {
+      const callback = await begin("login", account());
+      assert.equal((await callback("", "invalid")).status, 400);
+      assert.equal((await callback()).status, 303);
+      assert.equal((await callback()).status, 400);
+      const unverified = await begin("signup", {
+        email: "unverified@example.org",
+      });
+      assert.equal((await unverified()).status, 403);
+      const refreshed = await signIn("login", {
+        email: "refresh@example.org",
+        next: "https://example.org",
+      });
+      await get("/dashboard", refreshed);
+      for (const action of [
+        "signup",
+        "login",
+        "passkey",
+        "password",
+        "reset",
+        "recover",
+      ])
+        await post(action, {}, "", 410);
+    },
+  );
   const seller = account();
-  const first = await post("signup", seller);
-  await post("logout", {}, first);
-  const owner = await post("login", seller);
-  const buyer = await post("signup", account());
+  const first = await signIn("signup", seller);
+  const logout = await fetch(base + "/api/logout", {
+    method: "POST",
+    headers: { cookie: first },
+    redirect: "manual",
+  });
+  assert.equal(logout.status, 303);
+  assert.equal(
+    new URL(logout.headers.get("location")).pathname,
+    "/user_management/sessions/logout",
+  );
+  const loggedOut = (cookie) =>
+    fetch(base + "/dashboard", { headers: { cookie }, redirect: "manual" });
+  assert.equal((await loggedOut(first)).headers.get("location"), "/login");
+  const owner = await signIn("login", seller);
+  await t.test("Other device sessions can be revoked", async () => {
+    const other = await signIn("login", seller);
+    await post("revoke", {}, owner);
+    assert.equal((await loggedOut(other)).headers.get("location"), "/login");
+    await get("/dashboard", owner);
+  });
+  const buyer = await signIn("signup", account());
   const product = {
     title: "Watercolour",
     price: "12.50",
@@ -121,8 +226,6 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         "/blog /help /mcp /features.md /widgets /charge /profile /settings /settings/password /settings/team /settings/advanced /settings/social_connections /affiliates /collaborators /followers /customers /emails /workflows /wishlists /checkout/discounts /checkout/upsells /payouts /payouts/taxes /dashboard/sales /dashboard/churn /dashboard/audience /dashboard/piracy_reports /products/new /cart_items_count /checkout";
       for (const path of routes.split(" ")) await get(path, owner);
       for (const path of [
-        "/login",
-        "/signup",
         "/checkout",
         "/help/article/13-getting-paid",
         "/blog/p/gumroad-is-open-source",
@@ -157,6 +260,27 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   );
   const db = new DatabaseSync(join(dir, "test.sqlite"));
   t.after(() => db.close());
+  await t.test(
+    "Verified legacy accounts keep their ID and cannot be rebound",
+    async () => {
+      const migration = await signIn("login", legacy);
+      const { user } = await getProps("/dashboard", migration);
+      assert.deepEqual(user, { id: legacy.id, email: legacy.email });
+      const linked = db
+        .prepare("SELECT workos_id FROM members WHERE id=?")
+        .get(legacy.id);
+      assert.match(linked.workos_id, /^user_/);
+      db.prepare("UPDATE members SET workos_id='another' WHERE id=?").run(
+        legacy.id,
+      );
+      assert.equal(
+        (await loggedOut(migration)).headers.get("location"),
+        "/login",
+      );
+      const conflict = await begin("login", legacy);
+      assert.equal((await conflict()).status, 409);
+    },
+  );
   const sellerId = (await getProps("/dashboard", owner)).user.id;
   const stripe = new Stripe(secret);
   async function event(type, object, valid = true) {
@@ -179,7 +303,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   await t.test(
     "Webhook-first fulfillment, duplicate event and refund",
     async () => {
-      const customer = await post("signup", account());
+      const customer = await signIn("signup", account());
       const recipient = (await getProps("/library", customer)).user.id;
       const order = randomUUID();
       db.prepare("INSERT INTO intents VALUES(?,?,?,?)").run(
@@ -251,7 +375,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         JSON.parse(await get("/cart_items_count", cart)).cart_items_count,
         2,
       );
-      const consumer = await post(
+      const consumer = await signIn(
         "signup",
         { ...account(), next: "/checkout" },
         cart,
@@ -349,7 +473,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       const cart = await post("add", { id });
       const visitor = await post("pay", { email: customer.email }, cart);
       assert.match(await get("/library", visitor), /Private tutorial/);
-      const claimed = await post("signup", customer, visitor);
+      const claimed = await signIn("signup", customer, visitor);
       assert.match(await get("/library", claimed), /Private tutorial/);
       assert.equal(
         (
@@ -376,7 +500,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
 
   await t.test("Product editor invitation, access and revocation", async () => {
     const editor = account();
-    const session = await post("signup", editor);
+    const session = await signIn("signup", editor);
     await post(
       "contact",
       { kind: "team", email: editor.email, role: "editor" },
