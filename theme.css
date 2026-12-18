@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "./content";
 @source "./pages";
+@source "./components";
 @theme {
   --color-white: #ffffff;
   --color-pink: #ff90e8;
@@ -52,4 +53,234 @@ body {
   font-size: clamp(2rem, 5vw, 4rem);
   line-height: 1.15;
   margin-bottom: 2rem;
+}
+.article {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.article :is(h2, h3, h4) {
+  font-size: 1.65rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.article :is(p, ul, ol, figure) {
+  margin: 1rem 0;
+}
+.article ul,
+.article ol {
+  list-style: revert;
+  padding-left: 1.5rem;
+}
+.article a,
+.store main a:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.article img {
+  max-width: 100%;
+}
+.store {
+  min-height: 100vh;
+  background: var(--color-gray);
+  overflow-wrap: anywhere;
+}
+.store main {
+  max-width: 75rem;
+  margin: auto;
+  padding: clamp(1.25rem, 4vw, 4rem);
+}
+.store h2 {
+  font-size: 1.65rem;
+  line-height: 1.2;
+}
+.store .btn {
+  display: inline-block;
+}
+.store :is(input:not([type="checkbox"]), textarea, select) {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid black;
+  padding: 0.8rem;
+  background: white;
+  border-radius: 4px;
+}
+.store label {
+  display: grid;
+  gap: 0.4rem;
+}
+.store label:has(input[type="checkbox"]) {
+  display: flex;
+  gap: 0.5rem;
+}
+.store button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.store .auth {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 30rem;
+  margin: 3rem auto;
+}
+.topbar,
+.bar,
+.row,
+.store form.bar,
+.chips {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.topbar {
+  padding: 1rem 3vw;
+  background: white;
+  border-bottom: 1px solid;
+}
+.topbar a:hover,
+.sidebar .active {
+  color: #b23386;
+}
+.store .bar {
+  margin: 1.2rem 0;
+  justify-content: space-between;
+}
+.store form.bar > *:not(button) {
+  flex: 1 1 10rem;
+}
+.store .bar h1 {
+  margin: 0;
+}
+.store .row {
+  justify-content: space-between;
+  padding: 1rem 0;
+  border-bottom: 1px solid;
+  margin-bottom: 1rem;
+}
+.chips {
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+.store main .chips a {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid;
+  border-radius: 2rem;
+  text-decoration: none;
+}
+.chips a:hover {
+  background: #ffc900;
+}
+.panel {
+  border: 1px solid;
+  background: white;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  margin: 1.5rem 0;
+}
+.pad {
+  padding: clamp(1.2rem, 3vw, 2rem);
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+  min-width: 0;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.4rem;
+  margin: 2rem 0;
+}
+.cards .panel {
+  margin: 0;
+  transition: 0.15s;
+}
+.cards .panel:has(.cover):hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 4px 4px;
+}
+.store main a.cover,
+.hero {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.5;
+  border-bottom: 1px solid;
+  font-size: 2.2rem;
+  line-height: 1.05;
+  text-decoration: none;
+  text-align: center;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hero {
+  aspect-ratio: 3;
+  background: #ff90e8;
+  font-size: clamp(2.5rem, 6vw, 6rem);
+}
+.price {
+  background: #ff90e8;
+  border: 1px solid;
+  border-radius: 4px;
+  padding: 0.35rem 0.8rem;
+  width: fit-content;
+}
+.sidebar {
+  background: #111;
+  color: white;
+  display: flex;
+  overflow: auto;
+  white-space: nowrap;
+}
+.sidebar a {
+  padding: 0.75rem 1.4rem;
+  display: block;
+  border-bottom: 1px solid #333;
+}
+.sidebar a:first-child {
+  padding: 1.5rem;
+  min-width: 12rem;
+  filter: invert(1);
+}
+.sidebar a.active,
+.sidebar a:hover {
+  background: #333;
+  color: #ff90e8;
+}
+.product-grid aside {
+  border-top: 1px solid;
+}
+@media (min-width: 900px) {
+  .seller {
+    display: grid;
+    grid-template-columns: 14rem 1fr;
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    flex-direction: column;
+  }
+  .seller .topbar {
+    justify-content: flex-end;
+  }
+  .product-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+  }
+  .product-grid aside {
+    border: 0;
+    border-left: 1px solid;
+  }
+}
+.store .auth {
+  margin: 0;
+  max-width: 100%;
+}
+.store .auth > button {
+  background: white;
+  color: black;
+}
+.store .auth > button:hover {
+  background: #ff90e8;
 }

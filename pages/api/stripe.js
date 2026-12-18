@@ -1,5 +1,6 @@
+import { complete } from "../../lib/payments";
 import Stripe from "stripe";
-import { initialize, record } from "../../lib/db";
+import { initialize, query } from "../../lib/db";
 export const config = { api: { bodyParser: false } };
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
@@ -18,23 +19,46 @@ export default async function handler(req, res) {
   } catch {
     return res.status(400).end();
   }
+  await initialize();
+  const data = event.data.object;
   if (
     [
       "checkout.session.completed",
       "checkout.session.async_payment_succeeded",
     ].includes(event.type)
   ) {
-    const session = event.data.object;
-    const { buyer, product, app } = session.metadata || {};
-    if (
-      app === "akiba" &&
-      buyer &&
-      product &&
-      session.payment_status === "paid"
-    ) {
-      await initialize();
-      await record(buyer, product, session.amount_total);
-    }
+    await complete(data);
+  } else if (
+    event.type === "charge.refunded" &&
+    data.refunded &&
+    data.payment_intent
+  ) {
+    await query(
+      "UPDATE receipts SET state='refunded' WHERE payment=$1",
+      data.payment_intent,
+    );
+  } else if (event.type === "customer.subscription.deleted") {
+    await query(
+      "UPDATE receipts SET state='canceled' WHERE subscription=$1",
+      data.id,
+    );
+  } else if (
+    event.type === "invoice.paid" &&
+    data.billing_reason === "subscription_cycle"
+  ) {
+    const sub =
+      data.parent?.subscription_details?.subscription || data.subscription;
+    if (sub)
+      await query(
+        "INSERT INTO receipts SELECT $1,buyer,product,1,variant,$2,$3,$4,$5,state,$6,subscription,customer,0,referrer FROM receipts WHERE subscription=$7 ORDER BY created DESC LIMIT 1 ON CONFLICT DO NOTHING",
+        data.id,
+        data.subtotal,
+        data.application_fee_amount || 0,
+        data.total - data.subtotal,
+        event.created * 1000,
+        data.payment_intent || "",
+        sub,
+      );
   }
   res.status(200).end();
 }

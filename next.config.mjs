@@ -1,18 +1,93 @@
+const aliases = {
+  "/users/sign_in": "/login",
+  "/oauth/login": "/login",
+  "/users/sign_up": "/signup",
+  "/product/:id": "/l/:id",
+  "/product/:id/:code": "/l/:id/:code",
+  "/products/:id/:code((?!edit$)[^/]+)": "/l/:id/:code",
+  "/analytics": "/dashboard/sales",
+  "/audience": "/dashboard/audience",
+  "/posts": "/emails",
+  "/purchases": "/library",
+  "/agent": "/mcp",
+  "/settings/profile": "/profile",
+  "/settings/profiles": "/settings",
+  "/careers/:slug*": "/about",
+  "/gumclaw": "/about",
+  "/jobs": "/about",
+  "/:legacy(embed|button|overlay|modal)": "/widgets",
+};
 export default {
   outputFileTracingRoot: process.cwd(),
+  outputFileTracingIncludes: {
+    "/**": ["./content/*.html", "./data/help/*.html", "./data/blog/*.html"],
+  },
   agentRules: false,
   experimental: { cpus: 2, agentUpgrade: false },
   serverExternalPackages: ["stripe", "@neondatabase/serverless"],
+  async redirects() {
+    return Object.entries(aliases).map(([source, destination]) => ({
+      source,
+      destination,
+      statusCode: 301,
+    }));
+  },
   async rewrites() {
     return {
       beforeFiles: [
         {
+          source: "/:client(muse|claude|chatgpt|cursor|antigravity)/v1/mcp",
+          destination: "/api/mcp",
+        },
+        {
+          source: "/:client(muse|claude|chatgpt|cursor|antigravity)",
+          destination: "/mcp",
+        },
+        { source: "/login/passkey/options", destination: "/api/passkey" },
+        { source: "/login/passkey", destination: "/api/passkey" },
+        { source: "/cart_items_count", destination: "/api/count" },
+        { source: "/cart_items_count.json", destination: "/api/count" },
+        {
+          source: "/products/:id((?!new$|search$)[^/]+)",
+          destination: "/api/productAlias?id=:id",
+        },
+        {
+          source: "/users/forgot_password/new",
+          destination: "/store?view=forgot",
+        },
+        {
           source:
-            "/:view(login|signup|discover|dashboard|library|products|sales|checkout)",
+            "/:view(login|signup|discover|dashboard|library|products|sales|checkout|customers|payouts|affiliates|collaborators|followers|emails|workflows|wishlists|settings|profile|charge|widgets)",
           destination: "/store?view=:view",
         },
-        { source: "/l/:id", destination: "/store?view=product&id=:id" },
-        { source: "/products/:id", destination: "/store?view=edit&id=:id" },
+        { source: "/products/new", destination: "/store?view=edit&id=new" },
+        {
+          source: "/products/:id/edit/:tab*",
+          destination: "/store?view=edit&id=:id",
+        },
+        {
+          source: "/l/:id/:code?",
+          destination: "/store?view=product&id=:id&code=:code",
+        },
+        {
+          source: "/library/purchase/:id",
+          destination: "/store?view=library&id=:id",
+        },
+        { source: "/creator/:id", destination: "/store?view=creator&id=:id" },
+        {
+          source: "/dashboard/:view(sales|churn|audience|piracy_reports)",
+          destination: "/store?view=:view",
+        },
+        { source: "/payouts/taxes", destination: "/store?view=taxes" },
+        {
+          source:
+            "/settings/:view(password|team|advanced|social_connections|payments)",
+          destination: "/store?view=:view",
+        },
+        {
+          source: "/checkout/:view(discounts|upsells)",
+          destination: "/store?view=:view",
+        },
       ],
     };
   },

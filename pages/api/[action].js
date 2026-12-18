@@ -1,18 +1,17 @@
+import { startSession } from "../../lib/sessions";
 import { randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import Stripe from "stripe";
-import { query, member, digest, record } from "../../lib/db";
+import { accountAction, password, reset, validEmail } from "../../lib/actions";
+import { paymentAction } from "../../lib/payments";
+import { changeCart } from "../../lib/catalog";
+export const config = { api: { bodyParser: { sizeLimit: "3mb" } } };
+import { query, member, digest, guest } from "../../lib/db";
 
 const derive = promisify(scrypt);
 export default async function handler(req, res) {
   const { action } = req.query;
   const fail = (msg, status = 400) => res.status(status).send(msg);
   const go = (url) => res.redirect(303, url);
-  const base =
-    process.env.APP_URL ||
-    (process.env.VERCEL
-      ? "https://" + process.env.VERCEL_URL
-      : "http://localhost:3000");
   if (action !== "complete") {
     if (req.method !== "POST") return fail("POST required", 405);
     if (
@@ -24,7 +23,48 @@ export default async function handler(req, res) {
   const user = await member(req);
   const field = (k) =>
     typeof req.body?.[k] === "string" ? req.body[k].trim() : "";
+  const ctx = { req, res, action, user, field, go, fail };
+  if (["add", "quantity", "coupon", "remove"].includes(action))
+    return changeCart(ctx);
+  if (action === "reset") return reset(ctx);
+  if (action === "recover") return password(ctx);
   const email = field("email").toLowerCase();
+  if (
+    !user &&
+    ["buy", "pay", "complete", "archive", "unarchive", "delete"].includes(
+      action,
+    )
+  ) {
+    let visitor = await guest(req);
+    if (action === "pay" || action === "buy") {
+      if (!validEmail(email)) return fail("Enter a valid email address");
+      if (visitor && visitor.email !== email)
+        return fail("Sign in or use the email from your previous purchase");
+      if (!visitor) {
+        const token = randomUUID();
+        visitor = { id: randomUUID(), email, guest: true };
+        await query(
+          "INSERT INTO guests VALUES($1,$2,$3,$4)",
+          visitor.id,
+          email,
+          digest(token),
+          Date.now() + 2592000000,
+        );
+        res.setHeader(
+          "Set-Cookie",
+          "guest=" +
+            token +
+            "; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000" +
+            (process.env.VERCEL ? "; Secure" : ""),
+        );
+      }
+    }
+    if (!visitor) return go("/login");
+    ctx.user = visitor;
+    return ["buy", "pay", "complete"].includes(action)
+      ? paymentAction(ctx)
+      : accountAction(ctx);
+  }
   if (["login", "signup", "subscribe"].includes(action)) {
     if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254)
       return fail("Enter a valid email");
@@ -66,20 +106,14 @@ export default async function handler(req, res) {
         return fail("Invalid login", 401);
       id = account.id;
     }
-    const token = randomUUID();
-    await query(
-      "INSERT INTO sessions VALUES($1,$2,$3)",
-      digest(token),
-      id,
-      Date.now() + 2592000000,
-    );
-    res.setHeader(
-      "Set-Cookie",
-      "session=" +
-        token +
-        "; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000" +
-        (process.env.VERCEL ? "; Secure" : ""),
-    );
+    await startSession(req, res, id, email);
+    if (field("next") === "/checkout")
+      return go(
+        "/checkout" +
+          (field("product")
+            ? "?id=" + encodeURIComponent(field("product"))
+            : ""),
+      );
     const next = field("product");
     return go(/^[a-f0-9-]{36}$/.test(next) ? "/l/" + next : "/dashboard");
   }
@@ -92,95 +126,9 @@ export default async function handler(req, res) {
     res.setHeader("Set-Cookie", "session=; Path=/; Max-Age=0");
     return go("/");
   }
-  if (action === "save") {
-    const id = field("id") || randomUUID();
-    const price = Math.round(Number(field("price")) * 100);
-    if (
-      !field("title") ||
-      !field("body") ||
-      !field("price") ||
-      !Number.isInteger(price) ||
-      price < 0 ||
-      price > 99999999
-    )
-      return fail("Invalid product");
-    const rows = await query(
-      "INSERT INTO products VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO UPDATE SET title=$3,description=$4,price=$5,body=$6,published=$7 WHERE products.owner=$2 RETURNING id",
-      id,
-      user.id,
-      field("title"),
-      field("description"),
-      price,
-      field("body"),
-      field("published") ? 1 : 0,
-      Date.now(),
-    );
-    return rows.length ? go("/products") : fail("Forbidden", 403);
-  }
-  if (action === "buy") {
-    const [p] = await query(
-      "SELECT * FROM products WHERE id=$1 AND published=1",
-      field("id"),
-    );
-    if (!p) return fail("Unavailable", 404);
-    if (p.owner === user.id) return fail("You own this product");
-    if (
-      (
-        await query(
-          "SELECT 1 FROM orders WHERE member=$1 AND product=$2",
-          user.id,
-          p.id,
-        )
-      ).length
-    )
-      return go("/library");
-    if (
-      !p.price ||
-      (!process.env.VERCEL && process.env.DEMO_CHECKOUT === "1")
-    ) {
-      await record(user.id, p.id, p.price);
-      return go("/library");
-    }
-    if (!process.env.STRIPE_SECRET_KEY)
-      return fail("Stripe checkout is not configured", 503);
-    const session = await new Stripe(
-      process.env.STRIPE_SECRET_KEY,
-    ).checkout.sessions.create({
-      mode: "payment",
-      customer_email: user.email,
-      metadata: { app: "akiba", buyer: user.id, product: p.id },
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: "usd",
-            unit_amount: p.price,
-            product_data: { name: p.title },
-          },
-        },
-      ],
-      success_url: base + "/api/complete?session={CHECKOUT_SESSION_ID}",
-      cancel_url: base + "/l/" + p.id,
-    });
-    return go(session.url);
-  }
   if (
-    action === "complete" &&
-    req.method === "GET" &&
-    process.env.STRIPE_SECRET_KEY
-  ) {
-    const session = await new Stripe(
-      process.env.STRIPE_SECRET_KEY,
-    ).checkout.sessions.retrieve(req.query.session);
-    if (
-      session.metadata?.app !== "akiba" ||
-      session.payment_status !== "paid" ||
-      session.metadata.buyer !== user.id ||
-      !session.metadata.product
-    )
-      return fail("Unconfirmed payment");
-    await record(user.id, session.metadata.product, session.amount_total);
-    return go("/library");
-  }
-  return fail("Unknown action", 404);
+    ["buy", "pay", "connect", "complete", "portal", "refund"].includes(action)
+  )
+    return paymentAction(ctx);
+  return accountAction(ctx);
 }

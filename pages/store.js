@@ -1,304 +1,195 @@
-import { query, member } from "../lib/db";
-export async function getServerSideProps({ req, res, query: q }) {
-  res.setHeader("Cache-Control", "private, no-store");
-  const user = await member(req);
-  const view = String(q.view || "discover"),
-    id = String(q.id || ""),
-    search = String(q.query || "");
-  if (!user && !["signup", "login", "discover", "product"].includes(view))
-    return { redirect: { destination: "/login", permanent: false } };
-  let rows = [];
-  const fields = "id,title,description,price";
-  if (view === "discover")
-    rows = await query(
-      "SELECT " +
-        fields +
-        " FROM products WHERE published=1 AND lower(title || description) LIKE lower($1) ORDER BY created DESC",
-      "%" + search + "%",
-    );
-  if (view === "library")
-    rows = await query(
-      "SELECT id,title,body,amount AS price FROM products JOIN orders ON product=id WHERE member=$1 ORDER BY orders.created DESC",
-      user.id,
-    );
-  if (["dashboard", "sales"].includes(view))
-    rows = await query(
-      "SELECT title,amount AS price,orders.created FROM products JOIN orders ON product=id WHERE owner=$1 ORDER BY orders.created DESC",
-      user.id,
-    );
-  if (view === "products")
-    rows = await query(
-      "SELECT " +
-        fields +
-        ",published FROM products WHERE owner=$1 ORDER BY created DESC",
-      user.id,
-    );
-  if (view === "edit" && id !== "new")
-    rows = await query(
-      "SELECT * FROM products WHERE id=$1 AND owner=$2",
-      id,
-      user.id,
-    );
-  if (view === "product" || view === "checkout")
-    rows = await query(
-      "SELECT " + fields + ",owner FROM products WHERE id=$1 AND published=1",
-      id,
-    );
-  if (
-    !rows.length &&
-    (view === "product" ||
-      view === "checkout" ||
-      (view === "edit" && id !== "new"))
-  )
-    return { notFound: true };
-  return {
-    props: {
-      user,
-      rows,
-      view,
-      id,
-      search,
-      product: String(q.product || ""),
-      demo: !process.env.VERCEL && process.env.DEMO_CHECKOUT === "1",
-      paid: !!process.env.STRIPE_SECRET_KEY,
-    },
-  };
+import Head from "next/head";
+import { load } from "../lib/store";
+import Shop from "../components/Shop";
+import Business from "../components/Business";
+import Account from "../components/Account";
+import { Form } from "../components/Shared";
+export async function getServerSideProps(ctx) {
+  return load(ctx);
 }
-const money = (n) => "$" + (n / 100).toFixed(2);
-export default function Store({
-  user,
-  rows,
-  view,
-  id,
-  search,
-  product,
-  demo,
-  paid,
-}) {
-  const [p = {}] = rows,
-    signup = view === "signup",
-    selling = view === "products";
+const menu = [
+  ["Dashboard", "/dashboard"],
+  ["Products", "/products"],
+  ["Customers", "/customers"],
+  ["Sales", "/dashboard/sales"],
+  ["Payouts", "/payouts"],
+  ["Analytics", "/dashboard/audience"],
+  ["Churn", "/dashboard/churn"],
+  ["Followers", "/followers"],
+  ["Emails", "/emails"],
+  ["Workflows", "/workflows"],
+  ["Discounts", "/checkout/discounts"],
+  ["Upsells", "/checkout/upsells"],
+  ["Affiliates", "/affiliates"],
+  ["Collaborators", "/collaborators"],
+  ["Widgets", "/widgets"],
+  ["Piracy reports", "/dashboard/piracy_reports"],
+  ["Settings", "/settings"],
+  ["Help", "/help"],
+];
+const settings = [
+  ["Settings", "/settings"],
+  ["Profile", "/profile"],
+  ["Password", "/settings/password"],
+  ["Team", "/settings/team"],
+  ["Payout method", "/settings/payments"],
+  ["Social connections", "/settings/social_connections"],
+  ["Advanced", "/settings/advanced"],
+];
+export default function Store(props) {
+  const { view, user } = props;
+  const account = [
+    "settings",
+    "profile",
+    "creator",
+    "social_connections",
+    "advanced",
+    "password",
+    "forgot",
+    "login",
+    "signup",
+  ].includes(view);
+  const shop = [
+    "discover",
+    "product",
+    "products",
+    "edit",
+    "checkout",
+    "library",
+    "wishlists",
+  ].includes(view);
+  const seller =
+    user &&
+    ![
+      "discover",
+      "product",
+      "checkout",
+      "creator",
+      "library",
+      "wishlists",
+      "login",
+      "signup",
+      "forgot",
+      "charge",
+    ].includes(view);
+  if (["signup", "login", "forgot"].includes(view))
+    return (
+      <div className="store flex">
+        <Head>
+          <title>
+            {view === "login"
+              ? "Log in"
+              : view === "signup"
+                ? "Sign up"
+                : "Reset password"}{" "}
+            | Gumroad
+          </title>
+        </Head>
+        <div className="flex-1 min-w-0">
+          <header className="border-b p-8 sm:p-16">
+            <div className="flex justify-between items-center">
+              <a href="/">
+                <img src="/images/logo.svg" alt="Gumroad" width="165" />
+              </a>
+              <a
+                className="underline"
+                href={
+                  (view === "login" ? "/signup" : "/login") +
+                  "?" +
+                  new URLSearchParams({
+                    next: props.next,
+                    product: props.product,
+                  })
+                }
+              >
+                {view === "login" ? "Sign up" : "Log in"}
+              </a>
+            </div>
+            <h1 className="mt-12">
+              {view === "login"
+                ? "Log in"
+                : view === "signup"
+                  ? "Start selling"
+                  : "Reset password"}
+            </h1>
+          </header>
+          <main>
+            <Account {...props} />
+          </main>
+        </div>
+        <div className="relative hidden w-[40vw] border-l lg:block">
+          <img
+            src="/images/auth/background.png"
+            alt=""
+            className="absolute inset-0 size-full object-cover"
+          />
+        </div>
+      </div>
+    );
+  const Component = account ? Account : shop ? Shop : Business;
   return (
-    <div className="store bg-gray min-h-screen">
-      <nav className="flex items-center gap-5 flex-wrap border-b bg-white px-[5vw] py-5">
-        <a href="/" className="mr-auto">
-          <img width="164" src="/images/logo.svg" alt="Gumroad" />
-        </a>
-        <a href="/discover">Discover</a>
-        {user ? (
-          <>
-            <a href="/dashboard">Dashboard</a>
-            <a href="/products">Products</a>
-            <a href="/sales">Sales</a>
-            <a href="/library">Library</a>
-            <form method="post" action="/api/logout">
-              <button>Log out</button>
-            </form>
-          </>
-        ) : (
-          <>
-            <a href="/login">Log in</a>
-            <a className="btn" href="/signup">
-              Start selling
-            </a>
-          </>
-        )}
-      </nav>
-      <main className="max-w-6xl mx-auto p-6 md:p-14">
-        {(signup || view === "login") && (
-          <form
-            className="max-w-lg mx-auto"
-            method="post"
-            action={"/api/" + view}
-          >
-            <h1>{signup ? "Start selling" : "Log in"}</h1>
-            <input type="hidden" name="product" value={product} />
-            <input
-              required
-              name="email"
-              type="email"
-              placeholder="Email address"
-            />
-            <input
-              required
-              minLength={8}
-              type="password"
-              name="password"
-              placeholder="Password (8+ characters)"
-            />
-            <button>{signup ? "Create account" : "Log in"}</button>
+    <div className={"store " + (seller ? "seller" : "")}>
+      <Head>
+        <title>
+          {(view === "product"
+            ? props.rows[0].title
+            : view.replaceAll("_", " ")) + " | Gumroad"}
+        </title>
+      </Head>
+      {seller && (
+        <aside className="sidebar">
+          <a href="/dashboard">
+            <img width="145" src="/images/logo.svg" alt="Gumroad" />
+          </a>
+          {menu.map(([title, href]) => (
             <a
-              className="underline"
-              href={
-                (signup ? "/login" : "/signup") +
-                "?product=" +
-                encodeURIComponent(product)
-              }
+              key={href}
+              className={href.split("/").pop() === view ? "active" : ""}
+              href={href}
             >
-              {signup ? "Already have an account? Log in" : "Create an account"}
+              {title}
             </a>
-          </form>
-        )}
-        {["dashboard", "sales"].includes(view) && (
-          <>
-            <h1>{view === "dashboard" ? "Dashboard" : "Sales"}</h1>
-            <section className="border bg-yellow p-8 rounded mb-8">
-              Total sales · {rows.length}
-              <div className="text-5xl my-5">
-                {money(rows.reduce((a, b) => a + b.price, 0))}
-              </div>
-              <a className="underline" href="/products/new">
-                Create a product →
+          ))}
+        </aside>
+      )}
+      <div className="min-w-0">
+        <nav className="topbar">
+          {!seller && (
+            <a href="/" className="mr-auto">
+              <img width="150" src="/images/logo.svg" alt="Gumroad" />
+            </a>
+          )}
+          <a href="/discover">Discover</a>
+          <a href="/checkout">Cart</a>
+          {user ? (
+            <>
+              {!seller && <a href="/dashboard">Dashboard</a>}
+              <a href="/library">Library</a>
+              <a href="/wishlists">Wishlists</a>
+              <Form action="logout" label="Log out" />
+            </>
+          ) : (
+            <>
+              <a href="/login">Log in</a>
+              <a className="btn" href="/signup">
+                Start selling
               </a>
-            </section>
-            {rows.map((r, i) => (
-              <div className="border-b py-4" key={i}>
-                {new Date(Number(r.created)).toISOString().slice(0, 10)} ·{" "}
-                {r.title} · {money(r.price)}
-              </div>
-            ))}
-          </>
-        )}
-        {view === "edit" && (
-          <form action="/api/save" method="post">
-            <h1>{p.id ? "Edit product" : "New product"}</h1>
-            <input type="hidden" name="id" value={p.id || ""} />
-            <input
-              name="title"
-              required
-              defaultValue={p.title}
-              placeholder="Name"
-            />
-            <input
-              name="price"
-              type="number"
-              min="0"
-              step=".01"
-              required
-              defaultValue={(p.price || 0) / 100}
-              aria-label="Price in USD"
-            />
-            <textarea
-              name="description"
-              defaultValue={p.description}
-              placeholder="Public description"
-            />
-            <textarea
-              required
-              rows={8}
-              name="body"
-              defaultValue={p.body}
-              placeholder="Content delivered after purchase"
-            />
-            <label>
-              <input
-                type="checkbox"
-                name="published"
-                defaultChecked={!!p.published}
-              />{" "}
-              Published
-            </label>
-            <button>Save product</button>
-          </form>
-        )}
-        {["product", "checkout"].includes(view) && (
-          <article className="border bg-white rounded overflow-hidden">
-            <div className="bg-pink p-10">
-              <h1>{p.title}</h1>
-              {money(p.price)}
-            </div>
-            <div className="p-10 grid gap-8">
-              <p className="whitespace-pre-wrap">{p.description}</p>
-              {user?.id === p.owner ? (
-                <a href={"/products/" + id}>Edit product →</a>
-              ) : !user ? (
-                <a className="btn" href={"/login?product=" + id}>
-                  Log in to buy
+            </>
+          )}
+        </nav>
+        <main>
+          {seller && (account || ["team", "payments"].includes(view)) && (
+            <div className="chips">
+              {settings.map(([label, path]) => (
+                <a href={path} key={path}>
+                  {label}
                 </a>
-              ) : view === "product" ? (
-                <a className="btn" href={"/checkout?id=" + id}>
-                  I want this!
-                </a>
-              ) : (
-                <form method="post" action="/api/buy">
-                  <input type="hidden" name="id" value={id} />
-                  <button disabled={!!p.price && !demo && !paid}>
-                    {!p.price
-                      ? "Get for free"
-                      : demo
-                        ? "Simulate payment"
-                        : paid
-                          ? "Pay " + money(p.price)
-                          : "Payments unavailable"}
-                  </button>
-                </form>
-              )}
-            </div>
-          </article>
-        )}
-        {["products", "discover", "library"].includes(view) && (
-          <>
-            <h1 className="capitalize">{view}</h1>
-            {selling && (
-              <a className="btn inline-block" href="/products/new">
-                New product
-              </a>
-            )}
-            {view === "discover" && (
-              <form action="/discover">
-                <input
-                  type="search"
-                  name="query"
-                  placeholder="Search marketplace ..."
-                  defaultValue={search}
-                />
-              </form>
-            )}
-            <div className="grid gap-6 mt-8 sm:grid-cols-2 lg:grid-cols-3">
-              {!rows.length && (
-                <p>
-                  {selling
-                    ? "Create your first product."
-                    : view === "library"
-                      ? "Your purchases will appear here."
-                      : "No matching products."}
-                </p>
-              )}
-              {rows.map((r, i) => (
-                <article
-                  key={r.id}
-                  className="border rounded overflow-hidden bg-white"
-                >
-                  <h2
-                    className={
-                      "text-2xl p-6 border-b " +
-                      ["bg-pink", "bg-yellow", "bg-purple"][i % 3]
-                    }
-                  >
-                    {r.title}
-                  </h2>
-                  <div className="grid gap-4 p-6">
-                    <b>{money(r.price)}</b>
-                    <p className="whitespace-pre-wrap break-words">
-                      {r.body || r.description}
-                    </p>
-                    {selling && (
-                      <a className="underline" href={"/products/" + r.id}>
-                        Edit {r.published ? "" : "draft"}
-                      </a>
-                    )}
-                    {view !== "library" && r.published !== 0 && (
-                      <a className="btn" href={"/l/" + r.id}>
-                        View product
-                      </a>
-                    )}
-                  </div>
-                </article>
               ))}
             </div>
-          </>
-        )}
-      </main>
+          )}
+          <Component {...props} />
+        </main>
+      </div>
     </div>
   );
 }
