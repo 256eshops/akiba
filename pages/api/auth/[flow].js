@@ -14,6 +14,7 @@ function destination({ next, product }) {
     typeof product === "string" && /^[a-f0-9-]{36}$/.test(product)
       ? product
       : "";
+  if (["/wallet", "/vault", "/create"].includes(next)) return next;
   if (next === "/checkout") return "/checkout" + (id ? "?id=" + id : "");
   return id ? "/l/" + id : "/dashboard";
 }

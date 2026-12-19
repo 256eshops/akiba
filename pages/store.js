@@ -1,6 +1,7 @@
 import { Menu, ChevronDown } from "lucide-react";
 import Head from "next/head";
 import { load } from "../lib/store";
+import Uganda from "../components/Uganda";
 import Shop from "../components/Shop";
 import Business from "../components/Business";
 import Account from "../components/Account";
@@ -9,6 +10,8 @@ export async function getServerSideProps(ctx) {
   return load(ctx);
 }
 const menu = [
+  ["UGX wallet", "/wallet"],
+  ["Publish in UGX", "/create"],
   ["Dashboard", "/dashboard"],
   ["Products", "/products"],
   ["Customers", "/customers"],
@@ -39,15 +42,46 @@ const settings = [
 ];
 export default function Store(props) {
   const { view, user } = props;
-  if (["home", "discover", "saved", "product", "preview"].includes(view))
+  if (
+    [
+      "review",
+      "create",
+      "wallet",
+      "vault",
+      "home",
+      "discover",
+      "saved",
+      "product",
+      "preview",
+    ].includes(view)
+  )
     return (
       <div className="akiba">
         <Head>
           <title>{rowsTitle(props)}</title>
+          {props.mobile && (
+            <>
+              <meta
+                property="og:title"
+                content={props.rows[0].title + " | AKIBA"}
+              />
+              <meta
+                property="og:description"
+                content={props.rows[0].description.slice(0, 180)}
+              />
+              {props.rows[0].cover && (
+                <meta property="og:image" content={props.rows[0].cover} />
+              )}
+            </>
+          )}
         </Head>
         <Header {...{ view, user }} />
         <main className="ak-wrap">
-          <Marketplace {...props} />
+          {["review", "create", "wallet", "vault"].includes(view) ? (
+            <Uganda {...props} />
+          ) : (
+            <Marketplace {...props} />
+          )}
         </main>
         <Footer />
       </div>

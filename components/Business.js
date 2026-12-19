@@ -1,8 +1,11 @@
 import { Form, date } from "./Shared";
+import { ugx } from "../lib/market";
 import { money } from "../lib/price";
 const sum = (rows, key) => rows.reduce((s, x) => s + Number(x[key]), 0);
 export default function Business({
   view,
+  earnings,
+  mode,
   user,
   rows,
   followers = [],
@@ -133,12 +136,24 @@ export default function Business({
         <div className="bar">
           <h1>{view === "dashboard" ? "Creator dashboard" : "Sales"}</h1>
           <a className="btn" href="/products/new">
-            New product
+            New USD product
           </a>
         </div>
+        {view === "dashboard" && (
+          <div className="panel pad">
+            <a href="/wallet">
+              <strong>
+                Mobile Money earnings · {ugx(earnings)}{" "}
+                {mode === "local" || mode === "sandbox" ? "(test)" : ""}
+              </strong>{" "}
+              →
+            </a>
+            <a href="/create">Publish in UGX</a>
+          </div>
+        )}
         <div className="ak-stats">
           {[
-            ["Total sales", money(sum(paid, "amount"))],
+            ["USD sales", money(sum(paid, "amount"))],
             ...[7, 28].map((days) => [
               "Last " + days + " days",
               money(

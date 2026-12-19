@@ -9,4 +9,4 @@ Explore digital products from African creators across Scholar, Shamba, Books, Be
 - Manage products, audience, sales and discounts in [creator tools](/dashboard).
 - Read about [pricing](/pricing) or visit the [help center](/help).
 
-Sample listings use UGX to illustrate pricing. Live checkout uses USD.
+[Sell in UGX](/create), share a WhatsApp link and receive Mobile Money earnings in your [wallet](/wallet). Buyers can return to their [vault](/vault) for licensed files. USD products use Stripe. Sample listings are for preview only.

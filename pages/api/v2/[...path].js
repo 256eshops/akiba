@@ -51,13 +51,13 @@ export default async function handler(req, res) {
   }
   if (resource === "products") {
     const rows = await query(
-      "SELECT p.id,p.title AS name,p.price,p.description,p.published,d.kind,d.category FROM products p LEFT JOIN details d ON d.product=p.id WHERE p.owner=$1 ORDER BY p.created DESC",
+      "SELECT p.id,p.title AS name,p.price,p.description,p.published,d.kind,d.category,ak.slug FROM products p LEFT JOIN ak_listings ak ON ak.product=p.id LEFT JOIN details d ON d.product=p.id WHERE p.owner=$1 ORDER BY p.created DESC",
       user.id,
     );
     const products = rows.map((r) => ({
       ...r,
       published: !!r.published,
-      currency: "usd",
+      currency: r.slug ? "ugx" : "usd",
       short_url: origin() + "/l/" + r.id,
     }));
     if (!id) return ok({ products });

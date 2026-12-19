@@ -27,6 +27,8 @@ import {
   Pause,
 } from "lucide-react";
 import { sections, sectionFor, examples, ugx } from "../lib/market";
+import { Preview, MobileBuy } from "./Uganda";
+import { sharePath } from "../lib/uganda";
 import { money } from "../lib/price";
 import taxonomy from "../data/taxonomy.json";
 import { Form } from "./Shared";
@@ -35,7 +37,7 @@ const icons = [GraduationCap, Sprout, BookOpen, Headphones, Camera, House];
 const links = [
   ["/", "Home", House, ["home"]],
   ["/discover", "Explore", Compass, ["discover", "product", "preview"]],
-  ["/library", "Orders", ShoppingBag, ["library"]],
+  ["/vault", "Vault", ShoppingBag, ["library", "vault"]],
   ["/saved", "Saved", Bookmark, ["saved", "wishlists"]],
 ];
 
@@ -74,7 +76,7 @@ export function Header({ user, view }) {
       document.removeEventListener("keydown", dismiss);
     };
   }, [expanded]);
-  const create = user ? "/products/new" : "/signup";
+  const create = user ? "/create" : "/signup?next=/create";
   const nav = links.map(([href, name, Icon, views]) => (
     <a
       key={name}
@@ -117,6 +119,7 @@ export function Header({ user, view }) {
                   {user ? (
                     <>
                       <a href="/dashboard">Creator dashboard</a>
+                      <a href="/wallet">Mobile Money wallet</a>
                       <a href="/profile">My profile</a>
                       <a href="/settings">Settings</a>
                       <Form action="logout" label="Log out" />
@@ -127,6 +130,7 @@ export function Header({ user, view }) {
                       <a href="/signup">Create account</a>
                     </>
                   )}
+                  <a href="/library">USD orders</a>
                   <a href="/help">Help center</a>
                 </div>
               )}
@@ -184,24 +188,26 @@ function CategoryTiles() {
         </a>
       </div>
       <div className="ak-categories">
-        {sections.map(({ key, title, sub }, i) => {
-          const Icon = icons[i];
-          return (
-            <a
-              className={"ak-tile " + key}
-              href={"/discover?category=" + key}
-              key={key}
-            >
-              <span>
-                <Icon size={29} strokeWidth={1.9} />
-              </span>
-              <div>
-                <strong>{title}</strong>
-                <small>{sub}</small>
-              </div>
-            </a>
-          );
-        })}
+        {[sections[0], sections[5], ...sections.slice(1, 5)].map(
+          ({ key, title, sub }) => {
+            const Icon = icons[sections.findIndex((s) => s.key === key)];
+            return (
+              <a
+                className={"ak-tile " + key}
+                href={"/discover?category=" + key}
+                key={key}
+              >
+                <span>
+                  <Icon size={29} strokeWidth={1.9} />
+                </span>
+                <div>
+                  <strong>{title}</strong>
+                  <small>{sub}</small>
+                </div>
+              </a>
+            );
+          },
+        )}
       </div>
     </section>
   );
@@ -225,7 +231,14 @@ export function Cover({ item }) {
       />
     );
   if (item.cover)
-    return <img className="ak-art" alt={item.title} src={item.cover} />;
+    return (
+      <img
+        className="ak-art"
+        alt={item.title}
+        referrerPolicy="no-referrer"
+        src={item.cover}
+      />
+    );
   const Icon = icons[sections.indexOf(section)] || BookOpen;
   return (
     <div className={"ak-art ak-blank " + (section?.key || "shamba")}>
@@ -275,7 +288,9 @@ function CatalogCard({ item, selected, toggle }) {
         href={
           item.sample
             ? "/preview/" + item.id
-            : "/l/" + item.id + "?ref=discover"
+            : item.slug
+              ? sharePath(item.handle, item.slug)
+              : "/l/" + item.id + "?ref=discover"
         }
       >
         <div className="ak-frame">
@@ -295,7 +310,11 @@ function CatalogCard({ item, selected, toggle }) {
           <h3>{item.title}</h3>
           <p>{item.creator || "AKIBA creator"}</p>
           <strong>
-            {item.sample ? ugx(item.options[0][2]) : money(item.price)}
+            {item.sample
+              ? ugx(item.options[0][2])
+              : item.slug
+                ? ugx(item.price)
+                : money(item.price)}
             {item.kind === "membership" ? "/mo" : ""}
           </strong>
         </div>
@@ -425,7 +444,8 @@ export default function Marketplace(props) {
               Hello, {firstName || "creator"} <span>👋</span>
             </h1>
             <p>
-              Africa’s creator marketplace. Discover, learn, create &amp; sell.
+              From Kampala to your phone. Discover study guides, house plans and
+              more.
             </p>
             <SearchBar />
           </section>
@@ -495,7 +515,7 @@ function Updates() {
           [
             "Getting started",
             "Publish your first digital product",
-            "/products/new",
+            "/create",
             BookOpen,
           ],
           [
@@ -568,7 +588,18 @@ function Music() {
   );
 }
 
-function Detail({ rows: [item], user, selected, toggle, code, referrer }) {
+function Detail({
+  mobile,
+  mode,
+  wallet,
+  origin,
+  rows: [item],
+  user,
+  selected,
+  toggle,
+  code,
+  referrer,
+}) {
   const category = sectionFor(item.category);
   const options =
     item.options ||
@@ -602,6 +633,7 @@ function Detail({ rows: [item], user, selected, toggle, code, referrer }) {
             {item.sample && <span className="ak-sample">Sample listing</span>}
             <Save {...{ item, selected, toggle }} />
           </div>
+          {mobile && <Preview {...{ item, mobile }} />}
           {item.id === "afro-fusion" && <Music />}
           {item.id === "nansana" && (
             <div className="ak-plan">
@@ -626,7 +658,11 @@ function Detail({ rows: [item], user, selected, toggle, code, referrer }) {
             )}
           </div>
           <p>{item.description}</p>
-          {user && user.id === item.owner ? (
+          {mobile ? (
+            <MobileBuy
+              {...{ item, mobile, user, wallet, mode, referrer, origin }}
+            />
+          ) : user && user.id === item.owner ? (
             <a className="ak-cta" href={"/products/" + item.id + "/edit"}>
               Edit product
             </a>

@@ -62,12 +62,12 @@ export default async function handler(req, res) {
   } else {
     await initialize();
     const products = await query(
-      "SELECT id,title,price FROM products WHERE published=1 AND lower(title || ' ' || description) LIKE lower($1) ORDER BY created DESC LIMIT 25",
+      "SELECT id,title,price,(SELECT slug FROM ak_listings WHERE product=products.id) AS slug FROM products WHERE published=1 AND lower(title || ' ' || description) LIKE lower($1) ORDER BY created DESC LIMIT 25",
       "%" + arg + "%",
     );
     data = products.map((p) => ({
       title: p.title,
-      usd_cents: p.price,
+      ...(p.slug ? { ugx: p.price } : { usd_cents: p.price }),
       url: origin() + "/l/" + p.id,
     }));
   }

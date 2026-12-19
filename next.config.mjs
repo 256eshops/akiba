@@ -26,7 +26,16 @@ export default {
   devIndicators: false,
   agentRules: false,
   experimental: { cpus: 2, agentUpgrade: false },
-  serverExternalPackages: ["stripe", "pg", "@workos-inc/node"],
+  serverExternalPackages: [
+    "stripe",
+    "pg",
+    "@workos-inc/node",
+    "pdf-lib",
+    "unpdf",
+    "@napi-rs/canvas",
+    "sharp",
+    "music-metadata",
+  ],
   async redirects() {
     return Object.entries(aliases).map(([source, destination]) => ({
       source,
@@ -37,6 +46,14 @@ export default {
   async rewrites() {
     return {
       beforeFiles: [
+        {
+          source: "/@:handle/:slug",
+          destination: "/store?view=product&handle=:handle&slug=:slug",
+        },
+        {
+          source: "/:view(wallet|vault|create|review)",
+          destination: "/store?view=:view",
+        },
         { source: "/", destination: "/store?view=home" },
         { source: "/preview/:id", destination: "/store?view=preview&id=:id" },
         { source: "/saved", destination: "/store?view=saved" },

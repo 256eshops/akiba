@@ -1,14 +1,40 @@
 # AKIBA
 
-AKIBA is a standalone Next.js 16 marketplace for African creators. Home, Explore, Orders, Saved and the creator tools share the same responsive interface. The design uses OpenUI React components, Lucide icons and locally bundled DM Sans.
+AKIBA is a standalone Next.js 16 marketplace for African creators. Home, Explore, Vault, Saved and the creator tools share the same responsive interface. The design uses OpenUI React components, Lucide icons and locally bundled DM Sans.
 
 ## Marketplace previews
 
 With an empty catalog, the marketplace shows six illustrative listings for Scholar, Shamba, Books, Beats, Shots and Build. Open [the house plan](/preview/nansana) to compare packages or [the drum kit](/preview/afro-fusion) to play a 16-second demo. Sample prices are in UGX. The preview dialog never initiates payment and sample bookmarks stay in the current browser.
 
-Once a creator publishes, the catalog shows live products. Live checkout continues to use USD and Stripe. Mobile money collection and cash-out are not integrated. Live bookmarks are linked to the signed-in account. The creator dashboard aggregates daily sales less platform fees in UTC. Check Stripe for actual payouts.
+Once a creator publishes, the catalog shows live products. UGX listings use Mobile Money. USD products keep Stripe checkout, carts and memberships. Live bookmarks are linked to the signed-in account. The creator dashboard aggregates daily sales less platform fees in UTC. Check Stripe for actual payouts.
 
-## Run locally
+## Uganda marketplace
+
+AKIBA connects a creator's WhatsApp audience to paid files, a buyer vault and a Mobile Money wallet. Scholar and Build lead the Kampala rollout. All six categories are available. To limit new UGX listings, set `AKIBA_STORES=scholar,build`. Existing listings, purchases, and the USD catalog remain accessible.
+
+### Try a sale locally
+
+1. Configure WorkOS as described below. With database URLs unset, run `AKIBA_SIMULATOR=1 SQLITE_FILE=uganda-demo.sqlite npm run dev`. The simulator runs only on local SQLite and uses fictional transactions. Never place production data in this file.
+2. Visit `/create`. Sign in, select MTN or Airtel, enter a fictional number, use the displayed test code and choose a handle. Publish a Scholar PDF in whole shillings or supply three Build packages. A public audio introduction can be up to 60 seconds and 2 MiB. Packaging, rights, construction approvals, consultations and fulfillment of non-file services are the seller's responsibility.
+3. Open the share link in another browser with a different test number. Approve or decline the simulated request. Check `/vault` for access and `/wallet` for transfer status. Signed-in orders follow the WorkOS account. Guest orders depend on a 30-day browser cookie. Keep this browser and its cookies through both payments. Use a signed-in account for longer access.
+4. Link another account's wallet to test WhatsApp referrals. A sale of UGX 15,000 allocates 12,000 to the seller and 3,000 to AKIBA. A valid referral pays 1,500 out of AKIBA's share. Integer rounding remainders go to AKIBA. Seller and buyer self-referrals are excluded by account and phone.
+5. Basic plans have an online page viewer. Standard provides a PDF or ZIP. Premium provides a ZIP. When enabled, the Premium 30% installment unlocks the first Basic page and the remaining 70% unlocks the archive. Direct PDF deliveries are stamped on every page. ZIP contents and audio are delivered unchanged. The app does not verify archive contents or enforce professional licensing.
+6. Use **Save offline** on an eligible download and set a passphrase. The web vault uses IndexedDB, PBKDF2 and AES-256-GCM, with a 30-day app expiry. The service worker only caches the public offline shell. Exported downloads are plaintext. Copies can survive online revocation. A browser cannot enforce Android screenshot blocking or hardware-backed DRM.
+
+### Operations and deployment
+
+- Apply both migrations in order before deploying. Use separate databases for simulator, sandbox and live. The first Mobile Money write binds the database mode. Use the Vercel Node runtime. Files are split into 1 MiB requests and stored in the private schema as Base64. Upload limit is 100 MiB per asset. Generation and delivery currently assemble files in memory. Before scaling, test large files, render time, function memory, database capacity and mobile bandwidth on the actual hosting plan. Review scanning, retention of incomplete uploads and migration to private object storage.
+- With no gateway token the Mobile Money path stays disabled. Set `PAWAPAY_TOKEN` for the pawaPay v2 sandbox. Validate both provider codes, prediction, limits, status fields, retries and customer prompts with the contracted provider. Wallet verification uses Africa's Talking (`AT_USERNAME`, `AT_API_KEY`) and can send real SMS even in gateway sandbox mode. Only use approved numbers. Never collect a PIN. WorkOS handles identity. The SMS code verifies the wallet phone.
+- After merchant approval and end-to-end provider testing, use live credentials with `PAWAPAY_LIVE=1` on a clean production database. Outgoing payouts additionally require `AKIBA_LIVE_PAYOUTS=1`. Validate local data protection, AML/KYC, tax, refunds, reversal procedures and escrow obligations with qualified reviewers before handling real funds. Provider fees come out of operating margin. Payout timing depends on the provider.
+- Buyers poll for confirmation every two seconds. An optional trusted relay can POST raw JSON containing `depositId` or `payoutId` to `/api/v1/webhooks/momo` with a hex HMAC-SHA256 of the bytes in `x-callback-signature` using `MOMO_CALLBACK_SECRET`. The relay must authenticate the upstream callback. Direct gateway signature formats require adaptation. A callback only triggers a new authenticated provider status lookup. The ledger, transfers and license are committed together after a match.
+- Unverified creators' first three completed sales have a 24-hour payout hold. Set `AKIBA_REVIEWERS` to trusted verified WorkOS email addresses. Review registration numbers externally, then record decisions at `/review`. Reports from the vault pause unsubmitted transfers on that order. Upholding a case unpublishes the listing and revokes online access for that purchase. Review already submitted payouts, refunds and failed transfers with the provider manually. Revocation does not reverse settled payments.
+- Set a strong `CRON_SECRET`. Vercel Cron requests `GET /api/v1/reconcile` at 22:00 UTC (01:00 Kampala). It checks 15 pending orders and up to 12 due transfers per call. Use a frequent authenticated scheduler for timely release, callback recovery and volume beyond these batches. Monitor the JSON response for unavailable providers, ledger imbalances and up to 100 unmatched entries. Compare with cumulative **settled** provider transactions by posting the following normalized body to the same route, in batches of up to 500 entries. Both methods require `Authorization: Bearer <CRON_SECRET>`. Replace the placeholder reference with the provider deposit or payout UUID. Import statements using a trusted process. No external statements are fetched automatically.
+
+```json
+{"entries":[{"kind":"deposit","currency":"UGX","amount":15000,"reference":"<deposit UUID>"}]}
+```
+
+## Run the USD store locally
 
 Use Node.js 24. Run the following commands in this directory.
 
@@ -42,7 +68,7 @@ On an existing Akiba SQLite database, the first matching verified WorkOS email l
 
 ## Connect Supabase when ready
 
-1. Create a Supabase project for this environment. Run the [initial migration](supabase/migrations/20260601000000_akiba.sql) once in its SQL Editor. This creates a private `akiba` schema. Keep it out of the Data API's exposed schemas. The app uses PostgreSQL directly and WorkOS handles identity.
+1. Create a Supabase project for this environment. Run the [initial migration](supabase/migrations/20260601000000_akiba.sql) followed by the [wallet and vault migration](supabase/migrations/20260602000000_vault.sql) in its SQL Editor. Existing projects with the first migration only need the second. This creates a private `akiba` schema. Keep it out of the Data API's exposed schemas. The app uses PostgreSQL directly and WorkOS handles identity.
 2. In **Connect**, copy the **Transaction pooler** PostgreSQL URI (port 6543). Substitute the URL-encoded database password. Set `SUPABASE_DB_URL` in the server environment. The app uses verified TLS. If needed, set `SUPABASE_CA_CERT` to the database root certificate in PEM format. The database role needs schema usage and table read/write privileges.
 3. Restart locally or redeploy on Vercel. Sign in and create a draft, then verify the member and product rows in the `akiba` schema. Leave all database and WorkOS secrets out of browser code. Supabase client keys are unnecessary.
 
@@ -56,7 +82,7 @@ npm test
 npm start
 ```
 
-The tests start a separate production server and temporary SQLite database. They exercise route behavior, seller and buyer accounts, cart pricing, delivery, guest purchases, team invitations, read APIs, membership events, signed Stripe test webhooks and refunds. A test-only HTTP fixture simulates WorkOS responses and signs temporary access tokens. The tests use the official SDK without contacting live WorkOS, payment or mail services.
+The tests start a separate production server and temporary SQLite database. They exercise route behavior, seller and buyer accounts, cart pricing, delivery, guest purchases, team invitations, read APIs, membership events, signed Stripe test webhooks and refunds. A test-only HTTP fixture simulates WorkOS responses and signs temporary access tokens. The tests also exercise UGX installments, simulated payouts, statement import, disputed orders and a separate mocked gateway callback. The tests use the official SDK without contacting live WorkOS, payment or mail services.
 
 ## Deploy to Vercel
 
@@ -86,10 +112,10 @@ Configure Stripe to send the following account events to `/api/stripe`.
 
 Sellers start onboarding under Settings → Payout method. A connected account must have charges and payouts enabled. Stripe handles transfers through destination charges. The platform fee model uses 10% + 50¢ on direct checkout and 30% for items attributed to Discover. The app does not perform tax remittance. Validate attribution, account capabilities, liability, fee allocation, rounding, tax settings, renewal events, refunds and actual deposit amounts with the processor before any live use. The ledger shows estimates rather than bank balances.
 
-## Scope and operational limits
+## USD store scope and operational limits
 
 - One seller per cart, USD, one-time orders or a separate monthly membership. Each product has one protected file and one shared text body. Versions are labels. There is no media transcoding, version-specific inventory or multi-file delivery.
-- Team and collaborator links grant catalog viewing or product editing to the invited account after acceptance. Share invitations privately. Affiliates have referral tracking only. Reports of piracy are saved locally.
+- Team and collaborator links grant catalog viewing or product editing to the invited account after acceptance. Share invitations privately. USD affiliates have referral tracking only. Reports of piracy are saved locally.
 - Broadcasts and post-purchase workflows deliver to the library. When configured, creators can queue opt-in emails and send them manually in batches of ten. There is no full campaign scheduler.
 - The signed-in, read-only API subset covers `/api/v2/user`, `categories`, `products`, `sales`, `sales/summary` and `help/articles` including individual products, sales and articles. It uses the site's session. The public MCP endpoint at `/api/mcp` supports Help Center queries and published product discovery over HTTP. The original OAuth service and authenticated seller MCP tools remain unavailable.
 - The AKIBA help center and MCP tools use the guides in `lib/guides.js`. Old help and blog paths open AKIBA resources. The versioned help API retains the original reference archive for compatibility.

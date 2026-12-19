@@ -1,4 +1,4 @@
-import { sections } from "../lib/market";
+import { ugx, sections } from "../lib/market";
 import { useState } from "react";
 import taxonomy from "../data/taxonomy.json";
 import { money, unit, total } from "../lib/price";
@@ -79,7 +79,7 @@ export default function Shop({
         <h1>{view === "products" ? "Products" : "Wishlists"}</h1>
         {view === "products" && (
           <a className="btn" href="/products/new">
-            New product
+            New USD product
           </a>
         )}
         <Cards
@@ -92,9 +92,9 @@ export default function Shop({
             <h2>Shared with me</h2>
             {shared.map((p) => (
               <div className="row" key={p.id + p.role}>
-                {p.title} · {money(p.price)} ·{" "}
+                {p.title} · {p.slug ? ugx(p.price) : money(p.price)} ·{" "}
                 {p.published ? "Published" : "Draft"}
-                {p.role === "editor" && (
+                {!p.slug && p.role === "editor" && (
                   <a href={"/products/" + p.id + "/edit"}>Edit</a>
                 )}
               </div>

@@ -1,4 +1,5 @@
 import { Button } from "@openuidev/react-ui/Button";
+import { ugx } from "../lib/market";
 import { money } from "../lib/price";
 export function Form({ action, fields = {}, label, children, ...props }) {
   return (
@@ -28,13 +29,15 @@ export function Cards({ rows, edit = false, wishlist = false, referrer = "" }) {
           <a
             className="cover"
             href={
-              (edit ? "/products/" : "/l/") +
-              p.id +
-              (edit
-                ? "/edit"
-                : referrer
-                  ? "?ref=" + encodeURIComponent(referrer)
-                  : "")
+              p.slug && edit
+                ? "/wallet"
+                : (edit ? "/products/" : "/l/") +
+                  p.id +
+                  (edit
+                    ? "/edit"
+                    : referrer
+                      ? "?ref=" + encodeURIComponent(referrer)
+                      : "")
             }
             style={{
               background: ["#ffe4bb", "#dff2e9", "#f0eafc", "#e1effa"][i % 4],
@@ -48,12 +51,12 @@ export function Cards({ rows, edit = false, wishlist = false, referrer = "" }) {
             <a href={"/creator/" + p.owner}>{p.creator || "View creator"}</a>
             <div className="flex items-center justify-between">
               <span className="price">
-                {money(p.price)}
+                {p.slug ? ugx(p.price) : money(p.price)}
                 {p.kind === "membership" ? "/mo" : ""}
               </span>
               {edit && (
-                <a href={"/products/" + p.id + "/edit"}>
-                  Edit {p.published ? "" : "draft"}
+                <a href={p.slug ? "/wallet" : "/products/" + p.id + "/edit"}>
+                  {p.slug ? "Manage" : p.published ? "Edit" : "Edit draft"}
                 </a>
               )}
               {!!p.published && (

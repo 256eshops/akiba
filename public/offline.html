@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline vault | AKIBA</title>
+    <style>
+      body {
+        font: 16px/1.5 system-ui;
+        color: #103f2e;
+        background: #fffdf9;
+        margin: 40px auto;
+        max-width: 620px;
+        padding: 0 18px;
+      }
+      a {
+        font-weight: 700;
+        color: #096343;
+      }
+      h1 {
+        letter-spacing: -0.04em;
+      }
+      img {
+        vertical-align: middle;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        background: white;
+        border: 1px solid #cad4cb;
+        padding: 10px;
+        border-radius: 10px;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+      button {
+        cursor: pointer;
+        background: #096343;
+        color: white;
+        margin: 6px 8px 6px 0;
+      }
+      form,
+      article {
+        background: white;
+        border: 1px solid #dee4da;
+        margin: 18px 0;
+        padding: 18px;
+        border-radius: 16px;
+      }
+      input {
+        display: block;
+        width: 100%;
+        margin: 10px 0;
+      }
+      #status {
+        color: #98430c;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="/vault"
+      ><img src="/images/akiba.svg" width="36" alt="" /> AKIBA · Back to
+      orders</a
+    >
+    <h1>Offline vault</h1>
+    <p>
+      Save an encrypted copy on this device for 30 days. Use a separate
+      passphrase of at least 12 characters. Never use your Mobile Money PIN.
+      Clearing browser data deletes your copies.
+    </p>
+    <form>
+      <label
+        >Passphrase<input
+          type="password"
+          autocomplete="off"
+          minlength="12"
+          required /></label
+      ><button id="save" hidden>Save encrypted copy</button>
+    </form>
+    <div id="status" role="status"></div>
+    <section></section>
+    <script src="/offline.js"></script>
+  </body>
+</html>

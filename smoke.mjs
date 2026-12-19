@@ -3,11 +3,11 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { appOrigin } from "./lib/app-origin.mjs";
 
 const vercel = {
@@ -135,6 +135,9 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         STRIPE_WEBHOOK_SECRET: secret,
         SQLITE_FILE: join(dir, "test.sqlite"),
         DEMO_CHECKOUT: "1",
+        AKIBA_SIMULATOR: "1",
+        CRON_SECRET: secret,
+        AKIBA_REVIEWERS: "review@example.org",
       },
     },
   );
@@ -692,4 +695,398 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     });
     assert.match(help.content[0].text, /payout/i);
   });
+  await t.test(
+    "Mobile Money storefront, escrow, referrals, vault and phased plans",
+    async () => {
+      async function api(path, body, cookie = owner, expected = 200) {
+        const response = await fetch(base + "/api/v1/" + path, {
+          headers: { cookie, "Content-Type": "application/json" },
+          method: body ? "POST" : "GET",
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        if (response.status !== expected)
+          assert.fail(
+            path +
+              " " +
+              response.status +
+              " " +
+              (await response.text()).slice(0, 120),
+          );
+        return response;
+      }
+      await get("/wallet", owner);
+      await get("/create", owner);
+      async function link(cookie, handle, phone) {
+        const data = { handle, phone, name: handle, network: "mtn" };
+        const { testCode } = await (
+          await api("wallet", { ...data, action: "request" }, cookie)
+        ).json();
+        await api(
+          "wallet",
+          { ...data, action: "verify", code: "000000" },
+          cookie,
+          403,
+        );
+        await api(
+          "wallet",
+          { ...data, action: "verify", code: testCode },
+          cookie,
+        );
+      }
+      await link(owner, "kintu", "0771230001");
+      await link(buyer, "promoter", "0771230002");
+      const { PDFDocument } = await import("pdf-lib");
+      const pdf = await PDFDocument.create();
+      for (let i = 0; i < 3; i++)
+        pdf.addPage().drawText("AKIBA test page " + i);
+      const bytes = Buffer.from(await pdf.save());
+      async function upload(bytes, kind) {
+        const { asset: id } = await (
+          await api("upload", {
+            action: "begin",
+            name: "example." + kind,
+            kind,
+            bytes: bytes.length,
+          })
+        ).json();
+        await api(
+          "upload",
+          { action: "part", id, part: 0, data: bytes.toString("base64") },
+          buyer,
+          404,
+        );
+        await api("upload", {
+          action: "part",
+          id,
+          part: 0,
+          data: bytes.toString("base64"),
+        });
+        await api("upload", { action: "finish", id });
+        return id;
+      }
+      const asset = await upload(bytes, "pdf");
+      const voice = await upload(
+        readFileSync("public/afro-fusion.mp3"),
+        "voice",
+      );
+      const listing = async (category, options) =>
+        (
+          await api("publish", {
+            category,
+            options,
+            voice,
+            language: "Luganda",
+            title: "Makerere " + category,
+            installments: true,
+          })
+        ).json();
+      const scholar = await listing("scholar", [{ asset, price: 15000 }]);
+      const page = await fetch(base + scholar.path);
+      assert.equal(page.status, 200);
+      const guest = page.headers.get("set-cookie").split(";")[0];
+      assert.match(guest, /ak_device=/);
+      const html = await page.text();
+      assert.match(html, /UGX 15,000/);
+      assert.ok(!html.includes(asset) && !html.includes("771230001"));
+      assert.equal(
+        (await getProps("/discover?query=Luganda")).rows[0].slug,
+        scholar.path.split("/").pop(),
+      );
+      await post("add", { id: scholar.id }, buyer, 400);
+      await post("buy", { id: scholar.id }, buyer, 400);
+      assert.equal(
+        (
+          await (
+            await api("preview?id=" + scholar.id + "&audio=1", null, guest)
+          ).arrayBuffer()
+        ).byteLength,
+        readFileSync("public/afro-fusion.mp3").length,
+      );
+      const preview = await api(
+        "preview?id=" + scholar.id + "&page=3",
+        null,
+        guest,
+      );
+      assert.equal(preview.headers.get("content-type"), "image/webp");
+      const data = {
+        phone: "0751230003",
+        network: "airtel",
+        name: "Janet",
+        tier: "Full access",
+        amount: 15000,
+        product: scholar.id,
+        ref: "promoter",
+        requestKey: randomUUID(),
+      };
+      const checkout = async (body) =>
+        (await (await api("checkout", body, guest, 202)).json()).id;
+      const approve = async (id) =>
+        api("simulate?id=" + id, { approve: true }, guest);
+      await api("checkout", { ...data, amount: 1 }, guest, 409);
+      const sale = await checkout(data);
+      assert.equal(await checkout(data), sale);
+      await api("file?id=" + sale, null, guest, 403);
+      await api("simulate?id=" + sale, { approve: true }, buyer, 404);
+      await Promise.all([approve(sale), approve(sale)]);
+      await api("file?id=" + sale, null, buyer, 404);
+      const delivered = await PDFDocument.load(
+        await (await api("file?id=" + sale, null, guest)).arrayBuffer(),
+      );
+      assert.equal(delivered.getPageCount(), 3);
+      assert.equal(delivered.getAuthor(), "AKIBA");
+      assert.equal((await getProps("/vault", guest)).rows[0].status, "paid");
+      const wallet = await getProps("/wallet", owner);
+      assert.equal(wallet.transfers.length, 1);
+      assert.equal(wallet.transfers[0].amount, 12000);
+      assert.equal(wallet.transfers[0].status, "held");
+      assert.equal(
+        (await getProps("/wallet", buyer)).transfers[0].amount,
+        1500,
+      );
+      const archive = Buffer.from("504b03040a000000", "hex");
+      const premium = await upload(archive, "zip");
+      const plan = await listing("build", [
+        { asset, price: 80000 },
+        { asset, price: 250000 },
+        { asset: premium, price: 650000 },
+      ]);
+      await get(plan.path);
+      const basic = await checkout({
+        ...data,
+        product: plan.id,
+        tier: "Basic",
+        amount: 80000,
+        requestKey: randomUUID(),
+      });
+      await approve(basic);
+      await api("file?id=" + basic, null, guest, 403);
+      await api("file?id=" + basic + "&page=2", null, guest);
+      await api("file?id=" + basic + "&page=4", null, guest, 404);
+      const declined = await checkout({ ...data, requestKey: randomUUID() });
+      await api("simulate?id=" + declined, { approve: false }, guest);
+      await api("file?id=" + declined, null, guest, 403);
+      const deposit = await checkout({
+        ...data,
+        product: plan.id,
+        tier: "Premium",
+        deposit: true,
+        amount: 195000,
+        requestKey: randomUUID(),
+      });
+      await approve(deposit);
+      await api("file?id=" + deposit, null, guest, 403);
+      await api("file?id=" + deposit + "&page=2", null, guest, 403);
+      await api("file?id=" + deposit + "&page=1", null, guest);
+      const balance = {
+        parent: deposit,
+        phone: data.phone,
+        network: data.network,
+        amount: 455000,
+        requestKey: randomUUID(),
+      };
+      const rest = await checkout(balance);
+      assert.equal(
+        await checkout({ ...balance, requestKey: randomUUID() }),
+        rest,
+      );
+      await approve(rest);
+      await api("checkout", { ...data, requestKey: randomUUID() }, guest, 429);
+      assert.deepEqual(
+        Buffer.from(
+          await (await api("file?id=" + rest, null, guest)).arrayBuffer(),
+        ),
+        archive,
+      );
+      assert.equal(
+        db
+          .prepare(
+            "SELECT event FROM ak_postings GROUP BY event HAVING SUM(delta)<>0",
+          )
+          .all().length,
+        0,
+      );
+      await api(
+        "review",
+        { action: "verify", subject: "kintu", reason: "Test" },
+        buyer,
+        403,
+      );
+      const reviewer = await signIn("signup", { email: "review@example.org" });
+      await api(
+        "review",
+        { action: "verify", subject: "kintu", reason: "Fixture verification" },
+        reviewer,
+      );
+      assert.equal((await getProps("/wallet", owner)).wallet.verified, 1);
+      await api("dispute?id=" + sale, { reason: "Missing exercises" }, guest);
+      assert.equal((await getProps("/review", reviewer)).cases.length, 1);
+      db.prepare("UPDATE ak_transfers SET due=0 WHERE status='held'").run();
+      const cron = base + "/api/v1/reconcile";
+      const headers = {
+        authorization: "Bearer " + secret,
+        "Content-Type": "application/json",
+      };
+      const before = await (await fetch(cron, { headers })).json();
+      assert.ok(before.differences.length);
+      assert.equal(
+        db
+          .prepare(
+            "SELECT status FROM ak_transfers WHERE order_id=? AND role='creator'",
+          )
+          .get(sale).status,
+        "held",
+      );
+      await api(
+        "review",
+        { action: "dismiss", subject: sale, reason: "Resolved" },
+        reviewer,
+      );
+      const report = await fetch(base + "/api/v1/reconcile", {
+        headers: { authorization: "Bearer " + secret },
+      });
+      assert.equal(report.status, 200);
+      assert.equal(
+        (await getProps("/wallet", owner)).transfers.every(
+          (x) => x.status === "paid",
+        ),
+        true,
+      );
+      const statements = (await report.json()).differences.map((x) => ({
+        reference: x.reference,
+        amount: x.internal,
+        kind: x.kind,
+        currency: "UGX",
+      }));
+      const imported = await fetch(cron, {
+        headers,
+        method: "POST",
+        body: JSON.stringify({ entries: statements }),
+      });
+      assert.deepEqual((await imported.json()).differences, []);
+      await api("dispute?id=" + rest, { reason: "Disputed plan" }, guest);
+      await api(
+        "review",
+        { action: "uphold", subject: deposit, reason: "Fixture" },
+        reviewer,
+      );
+      await api("file?id=" + rest, null, guest, 403);
+      await api("visibility", { id: plan.id, publish: true }, owner, 404);
+      db.prepare("UPDATE ak_licenses SET revoked=1").run();
+      await api("file?id=" + sale, null, guest, 403);
+    },
+  );
+});
+
+test("Gateway verifies references and amounts before fulfilling signed callbacks", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "akiba-"));
+  const port = 14000 + Math.floor(Math.random() * 6000),
+    base = "http://127.0.0.1:" + port;
+  const secret = randomUUID(),
+    file = join(dir, "gw.sqlite");
+  const server = spawn(
+    process.execPath,
+    [
+      "--require",
+      "./tests/gateway-fixture.cjs",
+      "node_modules/next/dist/bin/next",
+      "start",
+      "-H",
+      "127.0.0.1",
+      "-p",
+      String(port),
+    ],
+    {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        VERCEL: "",
+        APP_URL: base,
+        SUPABASE_DB_URL: "",
+        DATABASE_URL: "",
+        SQLITE_FILE: file,
+        PAWAPAY_TOKEN: "fixture",
+        PAWAPAY_LIVE: "0",
+        AKIBA_SIMULATOR: "0",
+        MOMO_CALLBACK_SECRET: secret,
+      },
+    },
+  );
+  t.after(() => {
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  let cookie;
+  for (let i = 0; i < 80; i++) {
+    try {
+      const r = await fetch(base + "/vault");
+      if (r.ok) {
+        cookie = r.headers.get("set-cookie").split(";")[0];
+        break;
+      }
+    } catch {}
+    await delay(125);
+  }
+  assert.ok(cookie);
+  const db = new DatabaseSync(file);
+  t.after(() => db.close());
+  db.exec(`
+ INSERT INTO members(id,email) VALUES ('creator','seller@example.org');
+ INSERT INTO ak_wallets(member,handle,phone,network,display_name,verified,created) VALUES('creator','creator','256771230001','mtn','Jane',1,0);
+ INSERT INTO products VALUES('product','creator','Guide','Example',12000,'',1,0);
+ INSERT INTO details VALUES('product','digital','scholar','','');
+ INSERT INTO ak_assets VALUES('asset','creator','guide.pdf','pdf',1000,1,3,0);
+ INSERT INTO ak_listings VALUES('product','guide','English',NULL,'asset',0,'');
+ INSERT INTO ak_tiers VALUES('product','Full access','Guide',12000,'asset');
+ `);
+  const post = (path, payload, signed = false) => {
+    const body = JSON.stringify(payload);
+    return fetch(base + "/api/v1/" + path, {
+      method: "POST",
+      headers: {
+        cookie,
+        "Content-Type": "application/json",
+        "x-callback-signature": signed
+          ? createHmac("sha256", secret).update(body).digest("hex")
+          : "",
+      },
+      body,
+    });
+  };
+  for (const phone of ["0751230004", "0751230003"]) {
+    const r = await post("checkout", {
+      phone,
+      network: "airtel",
+      name: "Test",
+      tier: "Full access",
+      amount: 12000,
+      product: "product",
+      requestKey: randomUUID(),
+    });
+    assert.equal(r.status, 202);
+    const { id: depositId } = await r.json();
+    assert.equal(
+      (await post("simulate?id=" + depositId, { approve: true })).status,
+      403,
+    );
+    assert.equal((await post("webhooks/momo", { depositId })).status, 403);
+    const callback = () => post("webhooks/momo", { depositId }, true);
+    if (phone.endsWith("4")) {
+      assert.equal((await callback()).status, 409);
+      assert.equal(
+        db.prepare("SELECT count(*) AS n FROM ak_licenses").get().n,
+        0,
+      );
+    } else {
+      assert.equal((await callback()).status, 204);
+      assert.equal((await callback()).status, 204);
+      assert.deepEqual(
+        { ...db.prepare("SELECT amount,status FROM ak_transfers").get() },
+        { amount: 9600, status: "paid" },
+      );
+      assert.equal(
+        db.prepare("SELECT count(*) AS n FROM ak_licenses").get().n,
+        1,
+      );
+    }
+  }
 });
