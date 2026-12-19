@@ -1,3 +1,4 @@
+import { Button } from "@openuidev/react-ui/Button";
 import { money } from "../lib/price";
 export function Form({ action, fields = {}, label, children, ...props }) {
   return (
@@ -6,7 +7,7 @@ export function Form({ action, fields = {}, label, children, ...props }) {
         <input type="hidden" key={key} name={key} value={value || ""} />
       ))}
       {children}
-      {label && <button>{label}</button>}
+      {label && <Button type="submit">{label}</Button>}
     </form>
   );
 }
@@ -36,7 +37,7 @@ export function Cards({ rows, edit = false, wishlist = false, referrer = "" }) {
                   : "")
             }
             style={{
-              background: ["#ff90e8", "#ffc900", "#90a8ed", "#23a094"][i % 4],
+              background: ["#ffe4bb", "#dff2e9", "#f0eafc", "#e1effa"][i % 4],
             }}
           >
             {p.cover ? <img alt={p.title} src={p.cover} /> : p.title}

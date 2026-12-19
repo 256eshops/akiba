@@ -1,7 +1,7 @@
-import docs from "../../data/docs.json";
+import { guides } from "../../lib/guides";
 import { initialize, query } from "../../lib/db";
 import { origin } from "../../lib/payments";
-import { articleText } from "../../lib/articles";
+
 const tools = [
   ["search_help", "Find public help articles by title or summary", "query"],
   ["read_help", "Read one public help article", "slug"],
@@ -44,15 +44,15 @@ export default async function handler(req, res) {
     return fail(-32602, "Expected a short text argument");
   let data;
   if (tool.name === "read_help") {
-    const article = docs.articles.find((a) => a.slug === arg);
+    const article = guides.find((a) => a.slug === arg);
     if (!article)
       return answer({
         isError: true,
         content: [{ type: "text", text: "Article not found" }],
       });
-    data = articleText(article);
+    data = article.description + " " + article.body;
   } else if (tool.name === "search_help") {
-    data = docs.articles
+    data = guides
       .filter((a) =>
         (a.title + " " + a.description)
           .toLowerCase()

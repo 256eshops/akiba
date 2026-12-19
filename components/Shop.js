@@ -1,3 +1,4 @@
+import { sections } from "../lib/market";
 import { useState } from "react";
 import taxonomy from "../data/taxonomy.json";
 import { money, unit, total } from "../lib/price";
@@ -6,6 +7,11 @@ function Categories({ value }) {
   return (
     <select aria-label="Category" name="category" defaultValue={value}>
       <option value="">All categories</option>
+      {sections.map((s) => (
+        <option key={s.key} value={s.key}>
+          {s.title} — {s.sub}
+        </option>
+      ))}
       {taxonomy.map((t) => (
         <option key={t} value={t}>
           {t.replaceAll("/", " / ").replaceAll("-", " ")}
@@ -49,32 +55,6 @@ function Upload({ p }) {
     </form>
   );
 }
-function Purchase({ p, code, referrer }) {
-  return (
-    <Form
-      action="add"
-      fields={{ id: p.id, code, ref: referrer }}
-      label="I want this!"
-    >
-      {p.variants && (
-        <label>
-          Version
-          <select name="variant">
-            {p.variants.split("\n").map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      {p.kind !== "membership" && (
-        <label>
-          Quantity
-          <input name="qty" type="number" min="1" max="99" defaultValue="1" />
-        </label>
-      )}
-    </Form>
-  );
-}
 export default function Shop({
   view,
   id,
@@ -93,36 +73,6 @@ export default function Shop({
   messages = [],
 }) {
   const [p = {}] = rows;
-  if (view === "discover")
-    return (
-      <>
-        <h1>Discover</h1>
-        <form className="bar" action="/discover">
-          <input
-            name="query"
-            type="search"
-            placeholder="Search marketplace ..."
-            defaultValue={search}
-          />
-          <Categories value={category} />
-          <select name="sort" defaultValue={sort}>
-            <option value="recent">Newest</option>
-            <option value="price">Lowest price</option>
-          </select>
-          <button>Search</button>
-        </form>
-        <div className="chips">
-          {taxonomy
-            .filter((t) => !t.includes("/"))
-            .map((t) => (
-              <a key={t} href={"/" + t}>
-                {t.replaceAll("-", " ")}
-              </a>
-            ))}
-        </div>
-        <Cards rows={rows} referrer="discover" />
-      </>
-    );
   if (view === "products" || view === "wishlists")
     return (
       <>
@@ -236,43 +186,6 @@ export default function Shop({
         {p.id && <Upload p={p} />}
       </>
     );
-  if (view === "product")
-    return (
-      <>
-        <article className="panel">
-          {p.cover ? (
-            <img className="w-full" src={p.cover} alt="" />
-          ) : (
-            <div className="hero">{p.title}</div>
-          )}
-          <div className="product-grid">
-            <div className="pad">
-              <h1>{p.title}</h1>
-              <a href={"/creator/" + p.owner}>{p.creator || "View creator"}</a>
-              <p className="my-6 whitespace-pre-wrap">{p.description}</p>
-            </div>
-            <aside className="pad">
-              <span className="price">
-                {money(p.price)}
-                {p.kind === "membership" ? "/month" : ""}
-              </span>
-              {user?.id === p.owner ? (
-                <a href={"/products/" + id + "/edit"}>Edit product →</a>
-              ) : (
-                <>
-                  <Purchase p={p} code={code} referrer={referrer} />
-                  <Form
-                    action="wishlist"
-                    fields={{ id }}
-                    label="Add to wishlist"
-                  />
-                </>
-              )}
-            </aside>
-          </div>
-        </article>
-      </>
-    );
   if (view === "checkout") {
     const amount = total(rows);
     return (
@@ -280,7 +193,9 @@ export default function Shop({
         <h1>Checkout</h1>
         {!rows.length ? (
           <div className="panel pad">
-            Your cart is empty. <a href="/discover">Discover products →</a>
+            <h2>Your cart is empty</h2>
+            <p>Find your next course, book or digital download.</p>
+            <a href="/discover">Explore products →</a>
           </div>
         ) : (
           <>
@@ -383,7 +298,7 @@ export default function Shop({
   }
   return (
     <>
-      <h1>Library</h1>
+      <h1>My orders</h1>
       {!user && (
         <p>
           <a href="/signup">Create an account</a> with the same email on this

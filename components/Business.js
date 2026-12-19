@@ -131,12 +131,12 @@ export default function Business({
     return (
       <>
         <div className="bar">
-          <h1>{view === "dashboard" ? "Dashboard" : "Sales"}</h1>
+          <h1>{view === "dashboard" ? "Creator dashboard" : "Sales"}</h1>
           <a className="btn" href="/products/new">
             New product
           </a>
         </div>
-        <div className="cards">
+        <div className="ak-stats">
           {[
             ["Total sales", money(sum(paid, "amount"))],
             ...[7, 28].map((days) => [
@@ -161,6 +161,7 @@ export default function Business({
         </div>
         {view === "dashboard" && (
           <>
+            <Earnings now={now} paid={paid} />
             <h2>Getting started</h2>
             <div className="panel pad">
               <a href="/settings/payments">
@@ -173,7 +174,7 @@ export default function Business({
                 {paid.length ? "✓" : "○"} Make your first sale
               </a>
             </div>
-            <h2>Best selling</h2>
+            {ranked.length > 0 && <h2>Best selling</h2>}
             {ranked.map((r) => (
               <div key={r.id} className="row">
                 <a href={"/products/" + r.id + "/edit"}>{r.title}</a>
@@ -184,7 +185,7 @@ export default function Business({
             ))}
           </>
         )}
-        <h2>Activity</h2>
+        <h2 className="ak-activity">Recent transactions</h2>
         {!rows.length && <p>No sales yet.</p>}
         {rows.map((r) => (
           <div className="row" key={r.id}>
@@ -303,7 +304,7 @@ export default function Business({
                 <textarea
                   readOnly
                   value={
-                    '<a href="' + origin + "/l/" + p.id + '">Buy on Gumroad</a>'
+                    '<a href="' + origin + "/l/" + p.id + '">Buy on AKIBA</a>'
                   }
                 />
               </div>
@@ -437,5 +438,44 @@ export default function Business({
         </div>
       ))}
     </>
+  );
+}
+
+function Earnings({ now, paid }) {
+  const start = Math.floor(now / 86400000) - 6;
+  const totals = Array(7).fill(0);
+  for (const sale of paid) {
+    const day = Math.floor(Number(sale.created) / 86400000) - start;
+    if (day >= 0 && day < 7)
+      totals[day] += Number(sale.amount) - Number(sale.fee);
+  }
+  const peak = Math.max(1, ...totals);
+  const days = new Intl.DateTimeFormat("en", {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+  return (
+    <section className="ak-chart-wrap panel pad">
+      <div className="ak-chart-head">
+        <h2>Weekly earnings</h2>
+        <a href="/payouts">View payouts →</a>
+      </div>
+      <div className="ak-chart">
+        {totals.map((n, i) => (
+          <div key={i}>
+            <strong>{money(n)}</strong>
+            <span
+              style={{ height: ((peak > 1 ? 112 : 45) * n) / peak + 3 + "px" }}
+            />
+            {days.format((start + i) * 86400000)}
+          </div>
+        ))}
+      </div>
+      <p>
+        {totals.some(Boolean)
+          ? "Sales after platform fees · Last 7 days, UTC"
+          : "Your daily earnings will appear here after your first sale."}
+      </p>
+    </section>
   );
 }

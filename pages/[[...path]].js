@@ -1,11 +1,11 @@
-import { appOrigin } from "../lib/app-origin.mjs";
-import fs from "node:fs";
 import Head from "next/head";
-import Script from "next/script";
-import meta from "../data/meta.json";
-import docs from "../data/docs.json";
+import { ArrowRight, Search } from "lucide-react";
+import { Header, Footer } from "../components/Marketplace";
+import { appOrigin } from "../lib/app-origin.mjs";
+import { guides, pages } from "../lib/guides";
 import taxonomy from "../data/taxonomy.json";
 import { member } from "../lib/db";
+
 export async function getServerSideProps({ params, req, res, query }) {
   const path = (params.path || []).join("/");
   if (taxonomy.includes(path))
@@ -16,219 +16,150 @@ export async function getServerSideProps({ params, req, res, query }) {
       },
     };
   const [section, kind, slug, extra] = path.split("/");
-  const help = section === "help",
-    blog = section === "blog";
-  const name =
-    path === "sell/3d" ? "sell_3d" : path.replaceAll("-", "_") || "about";
+  const props = {
+    section,
+    term: String(query.q || ""),
+    origin: appOrigin() || "",
+    path,
+  };
   const missing = { notFound: true };
-  if (!Object.hasOwn(meta, name) && !help && !blog && path !== "mcp")
-    return missing;
-  if (name === "sell_3d" && process.env.SELL_3D_ENABLED === "false")
-    return missing;
-  const signedIn = !!(req.cookies.session && (await member(req)));
-  res.setHeader("Cache-Control", "private, no-store");
-  let info = meta[name],
-    html = "",
-    groups = [];
-  if (help || blog) {
-    const entries = help ? docs.articles : docs.posts;
-    const category =
-      help &&
-      kind === "category" &&
-      docs.categories.find((c) => c.slug === slug);
+  if (section === "help" || section === "blog") {
+    const { default: legacy } = await import("../data/docs.json");
+    if (extra !== undefined || (kind && !slug)) return missing;
+    const posts = section === "blog";
+    const list = posts
+      ? guides.filter((g) => [60, 126, 149, 169].includes(g.id))
+      : guides;
+    let items = list;
+    if (slug) {
+      if (!posts && kind === "category") {
+        if (!legacy.categories.some((c) => c.slug === slug)) return missing;
+        const ids = legacy.articles
+          .filter((a) => a.category === slug)
+          .map((a) => a.id);
+        items = list.filter((g) => ids.includes(g.id));
+        if (!items.length) items = list;
+      } else if (kind === (posts ? "p" : "article")) {
+        const article = list.find((g) => g.slug === slug);
+        const old = (posts ? legacy.posts : legacy.articles).find(
+          (a) => a.slug === slug,
+        );
+        if (!article && !old) return missing;
+        const match =
+          article ||
+          (posts
+            ? list[legacy.posts.indexOf(old)]
+            : guides.find((g) => g.id === old.id) ||
+              guides.find((g) =>
+                legacy.articles.some(
+                  (a) => a.id === g.id && a.category === old.category,
+                ),
+              ));
+        if (match) props.article = match;
+      } else return missing;
+    }
+    if (!props.article)
+      props.items = items
+        .filter((g) =>
+          (g.title + " " + g.description + " " + g.body)
+            .toLowerCase()
+            .includes(props.term.toLowerCase()),
+        )
+        .map(({ title, slug, description }) => ({ title, slug, description }));
+  } else {
     if (
-      extra ||
-      (kind && (!slug || (!category && kind !== (help ? "article" : "p"))))
+      !Object.hasOwn(pages, path) ||
+      (path === "sell/3d" && process.env.SELL_3D_ENABLED === "false")
     )
       return missing;
-    if (slug && !category) {
-      const article = entries.find((a) => a.slug === slug);
-      if (!article) return missing;
-      info = article;
-      html = fs.readFileSync(
-        "data/" + section + "/" + article.slug + ".html",
-        "utf8",
-      );
-    } else {
-      info = {
-        title:
-          category?.title || (help ? "Gumroad Help Center" : "Gumroad Blog"),
-      };
-      const term = String(query.q || "").toLowerCase();
-      groups = (
-        category
-          ? [category]
-          : help
-            ? docs.categories
-            : [{ title: "Latest posts" }]
-      )
-        .map((c) => ({
-          ...c,
-          items: entries.filter(
-            (a) =>
-              a.category === c.slug &&
-              (a.title + " " + (a.description || ""))
-                .toLowerCase()
-                .includes(term),
-          ),
-        }))
-        .filter((g) => g.items.length);
-    }
-  } else if (path === "mcp") {
-    info = { title: "Gumroad MCP" };
-  } else {
-    html = fs.readFileSync("content/" + name + ".html", "utf8");
-    if (signedIn)
-      html = html.replace(
-        /<a href="\/login"[^>]*>Log in<\/a>\s*<a href="\/signup"([^>]*)>Start selling<\/a>/g,
-        '<a href="/dashboard"$1>Dashboard</a>',
-      );
-    const payout = Number(process.env.PREV_WEEK_PAYOUT_USD);
-    html = html
-      .replace(
-        "__PAYOUT__",
-        Number.isFinite(payout)
-          ? "$" + payout.toLocaleString("en-US")
-          : "$3,129,297",
-      )
-      .replace(
-        "The amount of income earned by Gumroad digital entrepreneurs last week.",
-        Number.isFinite(payout)
-          ? "The amount of income earned by Gumroad digital entrepreneurs last week."
-          : "Weekly creator earnings example from the original Gumroad site.",
-      );
+    const [title, description, body, href, action] = pages[path];
+    props.article = { title, description, body, href, action };
   }
-  const origin = appOrigin() || "";
-  return {
-    props: {
-      info,
-      groups,
-      section,
-      html,
-      signedIn,
-      canonical: origin + "/" + (path || "about"),
-      marketing: !!meta[name],
-      term: String(query.q || ""),
-    },
-  };
+  res.setHeader("Cache-Control", "private, no-store");
+  props.user = await member(req);
+  return { props };
 }
+
 export default function Public({
-  info,
-  groups,
+  user,
   section,
-  html,
-  signedIn,
-  canonical,
-  marketing,
   term,
+  article,
+  items,
+  origin,
+  path,
 }) {
-  const help = section === "help";
+  const blog = section === "blog";
+  const title = article?.title || (blog ? "Creator stories" : "Help center");
   return (
-    <>
+    <div className="akiba">
       <Head>
-        <title>{info.title}</title>
-        <link rel="canonical" href={canonical} />
-        <meta name="description" content={info.description || info.title} />
-        <meta property="og:title" content={info.title} />
+        <title>{title + " | AKIBA"}</title>
+        <link rel="canonical" href={origin + "/" + path} />
         <meta
-          property="og:description"
-          content={info.description || info.title}
+          name="description"
+          content={
+            article?.description || "Discover creator resources on AKIBA."
+          }
         />
-        <meta property="og:url" content={canonical} />
-        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title + " | AKIBA"} />
       </Head>
-      {[
-        "pricing",
-        "terms",
-        "privacy",
-        "prohibited",
-        "dpa",
-        "features",
-      ].includes(section) && (
-        <div className="text-center text-sm bg-yellow p-2">
-          Original Gumroad reference page. This independent installation does
-          not provide Gumroad’s merchant-of-record or tax remittance services.
-        </div>
-      )}
-      {marketing ? (
-        <>
-          <div
-            className="overflow-clip bg-white text-black dark:bg-black dark:text-white leading-relaxed"
-            suppressHydrationWarning
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
-          <Script src="/player.js" />
-        </>
-      ) : (
-        <div className="store">
-          <nav className="flex gap-5 items-center flex-wrap p-5 border-b">
-            <a href="/" className="mr-auto">
-              <img width="158" src="/images/logo.svg" alt="Gumroad" />
+      <Header user={user} />
+      <main className="ak-wrap ak-public">
+        <nav>
+          <a href="/">AKIBA</a>
+          <a href="/about">About</a>
+          <a href="/features">Features</a>
+          <a href="/pricing">Pricing</a>
+          <a href="/blog">Stories</a>
+          <a href="/help">Help</a>
+        </nav>
+        {article ? (
+          <article>
+            <h1>{title}</h1>
+            <h2>{article.description}</h2>
+            <p>{article.body}</p>
+            {section === "mcp" && <code>{origin}/api/mcp</code>}
+            <a className="ak-cta" href={article.href}>
+              {article.action} <ArrowRight size={18} />
             </a>
-            <a href="/blog">Blog</a>
-            <a href="/help">Help</a>
-            <a href={signedIn ? "/dashboard" : "/login"}>
-              {signedIn ? "Dashboard" : "Log in"}
-            </a>
-          </nav>
-          <main className="max-w-4xl mx-auto p-8">
-            <h1>{info.title}</h1>
-            {html ? (
-              <article
-                className="article"
-                dangerouslySetInnerHTML={{ __html: html }}
+          </article>
+        ) : (
+          <>
+            <h1>{title}</h1>
+            <form className="ak-search">
+              <Search />
+              <input
+                className="openui-input"
+                type="search"
+                name="q"
+                aria-label="Search guides"
+                placeholder="Search guides"
+                defaultValue={term}
               />
-            ) : section === "mcp" ? (
-              <article className="article">
-                <p>
-                  Connect a Model Context Protocol client using Streamable HTTP.
-                  This public server provides read-only access to product
-                  discovery and the Help Center.
-                </p>
-                <code>{new URL("/api/mcp", canonical).href}</code>
-                <h2>Available tools</h2>
-                <ul>
-                  <li>discover — search published products</li>
-                  <li>search_help — find articles</li>
-                  <li>read_help — read an article by slug</li>
-                </ul>
-              </article>
-            ) : (
-              <>
-                <form action={"/" + section}>
-                  <input
-                    name="q"
-                    type="search"
-                    defaultValue={term}
-                    placeholder={help ? "Search help articles" : "Search posts"}
-                  />
-                </form>
-                {!groups.length && <p>No matches found.</p>}
-                {groups.map((g) => (
-                  <section key={g.title} className="my-8">
-                    <h2 className="text-3xl mb-4">
-                      {g.slug ? (
-                        <a href={"/help/category/" + g.slug}>{g.title}</a>
-                      ) : (
-                        g.title
-                      )}
-                    </h2>
-                    {g.items.map((a) => (
-                      <a
-                        className="block border-t py-3 hover:underline"
-                        key={a.slug}
-                        href={(help ? "/help/article/" : "/blog/p/") + a.slug}
-                      >
-                        {a.title} →
-                      </a>
-                    ))}
-                  </section>
-                ))}
-              </>
+              <button className="ak-cta">Search</button>
+            </form>
+            {!items.length && (
+              <p>
+                No matching guides. <a href={"/" + section}>Clear search</a>
+              </p>
             )}
-          </main>
-        </div>
-      )}
-    </>
+            <div className="ak-articles">
+              {items.map((g) => (
+                <a
+                  href={(blog ? "/blog/p/" : "/help/article/") + g.slug}
+                  key={g.slug}
+                >
+                  <h2>{g.title}</h2>
+                  <p>{g.description}</p>
+                  <ArrowRight />
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+      </main>
+      <Footer />
+    </div>
   );
 }

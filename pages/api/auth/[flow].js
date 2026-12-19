@@ -38,9 +38,10 @@ export default async function handler(req, res) {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     return res.status(503).send(`<!doctype html>
       <html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <title>Sign-in unavailable</title>
+      <title>Sign-in unavailable | AKIBA</title>
+      <style>body{background:#fdfbf7;color:#103f2e}a{color:#096343}strong{font-size:1.5rem;letter-spacing:.04em}img{vertical-align:middle;margin-right:.4rem}</style>
       <main style="font:1rem/1.6 system-ui;max-width:34rem;margin:8vh auto;padding:1rem;overflow-wrap:anywhere">
-        <h1>Sign-in unavailable</h1>
+        <strong><img src="/images/akiba.svg" width="30" height="34" alt="">AKIBA</strong><h1>Sign-in unavailable</h1>
         <ul>${issues.map((message) => "<li>" + message + "</li>").join("")}</ul>
         <p>Site owners can update the settings for this deployment and redeploy.</p>
         <a href="/">Return home</a>

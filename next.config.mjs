@@ -18,15 +18,12 @@ const aliases = {
   "/:legacy(embed|button|overlay|modal)": "/widgets",
 };
 export default {
+  transpilePackages: ["@openuidev/react-ui"],
   outputFileTracingRoot: process.cwd(),
   outputFileTracingIncludes: {
-    "/**": [
-      "./supabase/migrations/*.sql",
-      "./content/*.html",
-      "./data/help/*.html",
-      "./data/blog/*.html",
-    ],
+    "/**": ["./supabase/migrations/*.sql", "./data/help/*.html"],
   },
+  devIndicators: false,
   agentRules: false,
   experimental: { cpus: 2, agentUpgrade: false },
   serverExternalPackages: ["stripe", "pg", "@workos-inc/node"],
@@ -40,6 +37,9 @@ export default {
   async rewrites() {
     return {
       beforeFiles: [
+        { source: "/", destination: "/store?view=home" },
+        { source: "/preview/:id", destination: "/store?view=preview&id=:id" },
+        { source: "/saved", destination: "/store?view=saved" },
         {
           source: "/:client(muse|claude|chatgpt|cursor|antigravity)/v1/mcp",
           destination: "/api/mcp",

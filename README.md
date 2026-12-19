@@ -1,6 +1,12 @@
-# Akiba
+# AKIBA
 
-This directory is a standalone Next.js 16 application. It runs without the parent Rails checkout. Public templates, assets, taxonomy, Help Center articles and development blog posts come from Gumroad commit `8fe7553f3`. The store, account screens and backend are separate implementations. See the repository's AKIBA_PARITY_AUDIT.md for differences.
+AKIBA is a standalone Next.js 16 marketplace for African creators. Home, Explore, Orders, Saved and the creator tools share the same responsive interface. The design uses OpenUI React components, Lucide icons and locally bundled DM Sans.
+
+## Marketplace previews
+
+With an empty catalog, the marketplace shows six illustrative listings for Scholar, Shamba, Books, Beats, Shots and Build. Open [the house plan](/preview/nansana) to compare packages or [the drum kit](/preview/afro-fusion) to play a 16-second demo. Sample prices are in UGX. The preview dialog never initiates payment and sample bookmarks stay in the current browser.
+
+Once a creator publishes, the catalog shows live products. Live checkout continues to use USD and Stripe. Mobile money collection and cash-out are not integrated. Live bookmarks are linked to the signed-in account. The creator dashboard aggregates daily sales less platform fees in UTC. Check Stripe for actual payouts.
 
 ## Run locally
 
@@ -70,7 +76,6 @@ Set `APP_URL` to the exact site origin (for example, `https://shop.example.com`)
 | STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET | Configure both for paid checkout. Enable Stripe Connect Express and the customer portal in Stripe test mode first. |
 | STRIPE_TAX | Set to 1 only after configuring Stripe Tax. Automatic calculation does not register the operator or remit taxes. |
 | RESEND_API_KEY, MAIL_FROM | Optional. Requires APP_URL and a verified sender for optional broadcasts to consenting followers. |
-| PREV_WEEK_PAYOUT_USD | Optional homepage number. Without it the original fallback is labelled as an example. |
 | SELL_3D_ENABLED | Set to false to hide the 3D page. |
 
 Configure Stripe to send the following account events to `/api/stripe`.
@@ -85,6 +90,11 @@ Sellers start onboarding under Settings → Payout method. A connected account m
 
 - One seller per cart, USD, one-time orders or a separate monthly membership. Each product has one protected file and one shared text body. Versions are labels. There is no media transcoding, version-specific inventory or multi-file delivery.
 - Team and collaborator links grant catalog viewing or product editing to the invited account after acceptance. Share invitations privately. Affiliates have referral tracking only. Reports of piracy are saved locally.
-- Broadcasts and post-purchase workflows deliver to the library. When configured, creators can queue opt-in emails and send them manually in batches of ten. The marketing footer stores its own subscriber list. There is no full campaign scheduler.
+- Broadcasts and post-purchase workflows deliver to the library. When configured, creators can queue opt-in emails and send them manually in batches of ten. There is no full campaign scheduler.
 - The signed-in, read-only API subset covers `/api/v2/user`, `categories`, `products`, `sales`, `sales/summary` and `help/articles` including individual products, sales and articles. It uses the site's session. The public MCP endpoint at `/api/mcp` supports Help Center queries and published product discovery over HTTP. The original OAuth service and authenticated seller MCP tools remain unavailable.
-- Marketing, legal and help content describe the original Gumroad service. Some illustrations and outbound resources still use external hosts. Review trademark and asset rights, replace legal text and service claims, and add production abuse prevention and support processes before a public launch.
+- The AKIBA help center and MCP tools use the guides in `lib/guides.js`. Old help and blog paths open AKIBA resources. The versioned help API retains the original reference archive for compatibility.
+- Review the public privacy, terms and data processing summaries before a public launch. They are general information and do not establish a signed data processing agreement.
+
+## Attribution
+
+The original taxonomy, legacy assets, reference templates and archive come from Gumroad commit `8fe7553f3`. See [LICENSE.md](LICENSE.md) and [TRADEMARK_GUIDELINES.md](TRADEMARK_GUIDELINES.md). The marketplace illustration and sample covers were generated for AKIBA. The demo audio is an original synthesized loop.

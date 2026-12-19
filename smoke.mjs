@@ -171,6 +171,35 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     "/sell/3d",
   ])
     assert.match(await get(page), /Start selling/);
+  await t.test(
+    "AKIBA samples, category filters and product previews",
+    async () => {
+      const home = await get("/");
+      assert.match(home, /Featured picks/);
+      assert.doesNotMatch(home, /gumroad/i);
+      for (const name of [
+        "Scholar",
+        "Shamba",
+        "Books",
+        "Beats",
+        "Shots",
+        "Build",
+      ]) {
+        assert.match(home, new RegExp(name));
+        assert.match(
+          await get("/discover?category=" + name.toLowerCase()),
+          /class="ak-card"/,
+        );
+      }
+      assert.match(await get("/discover?query=Kintu"), /Nansana/);
+      assert.match(await get("/preview/nansana"), /UGX 250,000/);
+      assert.match(await get("/preview/afro-fusion"), /afro-fusion.mp3/);
+      assert.equal((await fetch(base + "/preview/unknown")).status, 404);
+      assert.doesNotMatch(await get("/preview/nansana"), /action="\/api\/add"/);
+      assert.match(await get("/help/article/13-getting-paid"), /Stripe/);
+      assert.match(await get("/checkout"), /cart is empty/);
+    },
+  );
   async function post(action, data, cookie = "", status = 303) {
     const r = await fetch(base + "/api/" + action, {
       method: "POST",
@@ -283,6 +312,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     title: "Watercolour",
     price: "12.50",
     description: "Portraits",
+    category: "shots",
     body: "Private tutorial",
   };
   await post("save", product, owner);
@@ -293,6 +323,31 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   await post("save", { ...product, id, published: "on" }, owner);
   await post("save", { ...product, id }, buyer, 403);
   assert.match(await get("/discover?query=portrait"), /Watercolour/);
+  await t.test(
+    "Live listings replace samples and bookmarks persist",
+    async () => {
+      assert.match(await get("/"), /Watercolour/);
+      assert.doesNotMatch(await get("/"), /Nansana/);
+      assert.match(await get("/discover?category=shots"), /Watercolour/);
+      assert.doesNotMatch(
+        await get("/discover?category=shamba"),
+        /Watercolour/,
+      );
+      for (const remove of ["", "1"]) {
+        const res = await fetch(base + "/api/wishlist", {
+          method: "POST",
+          headers: { cookie: buyer, accept: "application/json" },
+          body: new URLSearchParams({ id, remove }),
+        });
+        assert.equal(res.status, 204);
+        assert.equal(
+          (await get("/saved", buyer)).includes("Watercolour"),
+          !remove,
+        );
+      }
+      assert.match(await get("/dashboard", owner), /Weekly earnings/);
+    },
+  );
   assert.doesNotMatch(await get("/l/" + id, buyer), /Private tutorial/);
   assert.match(await get("/checkout?id=" + id, buyer), /Simulate payment/);
   await post("buy", { id }, buyer);
@@ -321,7 +376,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         /Edit product/,
       );
       assert.doesNotMatch(await get("/", owner), />Log in<\/a>/);
-      assert.match(await get("/pricing"), /<title[^>]*>Gumroad pricing/);
+      assert.match(await get("/pricing"), /<title[^>]*>Pricing \| AKIBA/);
       for (const [path, expected] of Object.entries({
         "/analytics": "/dashboard/sales",
         "/audience": "/dashboard/audience",
