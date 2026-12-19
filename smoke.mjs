@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { get as httpGet } from "node:http";
 import sharp from "sharp";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -9,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createHmac, randomUUID } from "node:crypto";
-import { appOrigin } from "./lib/app-origin.mjs";
+import { appOrigin, shareOrigin } from "./lib/app-origin.mjs";
 
 const vercel = {
   VERCEL: "1",
@@ -40,6 +41,24 @@ test("Production and preview use their respective Vercel domains", () => {
     "https://owner@shop.example.com",
   ])
     assert.equal(appOrigin({ ...vercel, APP_URL }), null);
+});
+
+test("Only the AKIBA public domain can override the configured share origin", () => {
+  const env = { ...vercel, APP_URL: "https://akibaug.vercel.app" };
+  const domain = "akiba.agents256.com";
+  assert.equal(shareOrigin({ host: domain }, env), "https://" + domain);
+  assert.equal(
+    shareOrigin({ "x-forwarded-host": domain + ":443" }, env),
+    "https://" + domain,
+  );
+  assert.equal(
+    shareOrigin(
+      { host: domain + ".invalid", "x-forwarded-host": "evil.example" },
+      env,
+    ),
+    env.APP_URL,
+  );
+  assert.equal(appOrigin(env), env.APP_URL);
 });
 
 test("Vercel sign-in reports only invalid settings and never outputs values", async (t) => {
@@ -175,7 +194,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     "/sell/3d",
   ])
     assert.match(await get(page), /Start selling/);
-  const shareImage = base + "/images/akiba-share.jpg";
+  const shareImage = base + "/akiba-v2.jpg";
   function checkShare(html, url, image = shareImage) {
     const head = html.split("</head>")[0];
     for (const property of ["title", "description", "image", "url"]) {
@@ -187,7 +206,9 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     }
     assert.ok(head.includes('property="og:image" content="' + image + '"'));
     assert.ok(head.includes('property="og:url" content="' + url + '"'));
-    assert.ok(head.includes('name="twitter:image" content="' + image + '"'));
+    const wide =
+      image === shareImage ? base + "/images/akiba-share.jpg" : image;
+    assert.ok(head.includes('name="twitter:image" content="' + wide + '"'));
     return head;
   }
   await t.test(
@@ -201,8 +222,8 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         const response = await fetch(base + path, options);
         assert.equal(response.status, 200);
         const head = checkShare(await response.text(), base + path);
-        assert.match(head, /property="og:image:width" content="1200"/);
-        assert.match(head, /property="og:image:height" content="630"/);
+        assert.match(head, /property="og:image:width" content="640"/);
+        assert.match(head, /property="og:image:height" content="640"/);
         for (const file of [
           "favicon.svg",
           "favicon.ico",
@@ -225,10 +246,51 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       const card = await fetch(shareImage, options);
       assert.equal(card.status, 200);
       assert.equal(card.headers.get("content-type"), "image/jpeg");
-      const { width, height } = await sharp(
-        Buffer.from(await card.arrayBuffer()),
-      ).metadata();
-      assert.deepEqual([width, height], [1200, 630]);
+      const bytes = Buffer.from(await card.arrayBuffer());
+      const { width, height, isProgressive } = await sharp(bytes).metadata();
+      assert.deepEqual([width, height, isProgressive], [640, 640, false]);
+      assert.ok(bytes.length < 50000);
+      // Use the public custom domain for HTTP Host while APP_URL points elsewhere.
+      const customGet = (path) =>
+        new Promise((resolve, reject) => {
+          httpGet(
+            base + path,
+            { headers: { ...options.headers, Host: "akiba.agents256.com" } },
+            (res) => {
+              const chunks = [];
+              res.on("data", (chunk) => chunks.push(chunk));
+              res.on("end", () =>
+                resolve({ status: res.statusCode, buf: Buffer.concat(chunks) }),
+              );
+              res.on("error", reject);
+            },
+          ).on("error", reject);
+        });
+      for (const path of ["/", "/?share=2", "/about", "/preview/nansana"]) {
+        const { status, buf } = await customGet(path);
+        assert.equal(status, 200);
+        const head = buf.toString().split("</head>")[0];
+        const imageUrl = "https://akiba.agents256.com/akiba-v2.jpg";
+        assert.ok(
+          head
+            .slice(0, 1024)
+            .includes('property="og:image" content="' + imageUrl + '"'),
+        );
+        assert.ok(
+          head.includes(
+            'property="og:image:secure_url" content="' + imageUrl + '"',
+          ),
+        );
+        assert.ok(
+          head.includes(
+            'property="og:url" content="https://akiba.agents256.com/',
+          ),
+        );
+        assert.ok(!head.includes(base));
+      }
+      const liveImage = await customGet("/akiba-v2.jpg");
+      assert.equal(liveImage.status, 200);
+      assert.ok(liveImage.buf.equals(bytes));
     },
   );
   await t.test(

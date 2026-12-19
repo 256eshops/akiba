@@ -1,7 +1,7 @@
 import ShareHead from "../components/ShareHead";
 import { ArrowRight, Search } from "lucide-react";
 import { Header, Footer } from "../components/Marketplace";
-import { appOrigin } from "../lib/app-origin.mjs";
+import { shareOrigin } from "../lib/app-origin.mjs";
 import { guides, pages } from "../lib/guides";
 import taxonomy from "../data/taxonomy.json";
 import { member } from "../lib/db";
@@ -19,7 +19,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   const props = {
     section,
     term: String(query.q || ""),
-    origin: appOrigin() || "",
+    origin: shareOrigin(req.headers) || "",
     path,
   };
   const missing = { notFound: true };

@@ -7,11 +7,23 @@ const introduction =
 export default function ShareHead({ origin, path, title, description, cover }) {
   const summary = description?.trim().slice(0, 180) || introduction;
   const hasCover = /^https:\/\/[^/\s]+/i.test(cover);
-  const image = hasCover ? cover : (origin || "") + "/images/akiba-share.jpg";
+  const image = hasCover ? cover : (origin || "") + "/akiba-v2.jpg";
+  const wideImage = hasCover
+    ? cover
+    : (origin || "") + "/images/akiba-share.jpg";
   const alt = hasCover ? title : "AKIBA — Africa’s creator marketplace";
   const url = path && origin ? origin + path : null;
   return (
     <Head>
+      <meta property="og:image" content={image} />
+      {image.startsWith("https://") && (
+        <meta property="og:image:secure_url" content={image} />
+      )}
+      {!hasCover && <meta property="og:image:type" content="image/jpeg" />}
+      {!hasCover && <meta property="og:image:width" content="640" />}
+      {!hasCover && <meta property="og:image:height" content="640" />}
+      <meta property="og:image:alt" content={alt} />
+      <link rel="image_src" href={image} />
       <title>{title}</title>
       <meta name="description" content={summary} />
       {url && <link rel="canonical" href={url} />}
@@ -20,18 +32,10 @@ export default function ShareHead({ origin, path, title, description, cover }) {
       <meta property="og:type" content="website" />
       <meta property="og:title" content={title} />
       <meta property="og:description" content={summary} />
-      <meta property="og:image" content={image} />
-      {image.startsWith("https://") && (
-        <meta property="og:image:secure_url" content={image} />
-      )}
-      {!hasCover && <meta property="og:image:type" content="image/jpeg" />}
-      {!hasCover && <meta property="og:image:width" content="1200" />}
-      {!hasCover && <meta property="og:image:height" content="630" />}
-      <meta property="og:image:alt" content={alt} />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={summary} />
-      <meta name="twitter:image" content={image} />
+      <meta name="twitter:image" content={wideImage} />
       <meta name="twitter:image:alt" content={alt} />
     </Head>
   );

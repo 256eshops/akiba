@@ -96,3 +96,23 @@ await writeFile(
   "public/images/akiba-share.jpg",
   canvas.toBuffer("image/jpeg", 92),
 );
+
+// A small, baseline JPEG for messaging clients. Keep the wide card for Twitter.
+const square = createCanvas(640, 640);
+const thumbnail = square.getContext("2d");
+thumbnail.fillStyle = "#0b382b";
+thumbnail.fillRect(0, 0, 640, 640);
+thumbnail.drawImage(
+  await loadImage(await icon(640).png().toBuffer()),
+  150,
+  68,
+  340,
+  340,
+);
+thumbnail.font = "146px Akiba";
+thumbnail.textAlign = "center";
+thumbnail.fillStyle = cream;
+thumbnail.fillText("AKIBA", 320, 554);
+await sharp(square.toBuffer("image/png"))
+  .jpeg({ quality: 88, progressive: false })
+  .toFile("public/akiba-v2.jpg");
