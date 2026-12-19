@@ -15,7 +15,19 @@ export default function App({ Component, pageProps }) {
       <Head>
         <title>AKIBA</title>
         <link rel="manifest" href="/manifest.webmanifest" />
-        <link rel="icon" href="/images/akiba.svg" type="image/svg+xml" />
+        <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+        <link
+          rel="icon"
+          href="/favicon-32x32.png"
+          type="image/png"
+          sizes="32x32"
+        />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+        <link
+          rel="apple-touch-icon"
+          sizes="180x180"
+          href="/apple-touch-icon.png"
+        />
         <meta name="theme-color" content="#fffefa" />
       </Head>
       <Component {...pageProps} />

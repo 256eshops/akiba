@@ -1,5 +1,5 @@
 import { Menu, ChevronDown } from "lucide-react";
-import Head from "next/head";
+import { StoreHead } from "../components/ShareHead";
 import { load } from "../lib/store";
 import Uganda from "../components/Uganda";
 import Shop from "../components/Shop";
@@ -57,24 +57,7 @@ export default function Store(props) {
   )
     return (
       <div className="akiba">
-        <Head>
-          <title>{rowsTitle(props)}</title>
-          {props.mobile && (
-            <>
-              <meta
-                property="og:title"
-                content={props.rows[0].title + " | AKIBA"}
-              />
-              <meta
-                property="og:description"
-                content={props.rows[0].description.slice(0, 180)}
-              />
-              {props.rows[0].cover && (
-                <meta property="og:image" content={props.rows[0].cover} />
-              )}
-            </>
-          )}
-        </Head>
+        <StoreHead {...props} title={rowsTitle(props)} />
         <Header {...{ view, user }} />
         <main className="ak-wrap">
           {["review", "create", "wallet", "vault"].includes(view) ? (
@@ -107,9 +90,7 @@ export default function Store(props) {
   const Component = account ? Account : shop ? Shop : Business;
   return (
     <div className="akiba">
-      <Head>
-        <title>{rowsTitle(props)}</title>
-      </Head>
+      <StoreHead {...props} title={rowsTitle(props)} />
       <Header {...{ view, user }} />
       <div className={"store ak-store " + (seller ? "seller" : "")}>
         {seller && (

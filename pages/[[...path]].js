@@ -1,4 +1,4 @@
-import Head from "next/head";
+import ShareHead from "../components/ShareHead";
 import { ArrowRight, Search } from "lucide-react";
 import { Header, Footer } from "../components/Marketplace";
 import { appOrigin } from "../lib/app-origin.mjs";
@@ -93,17 +93,14 @@ export default function Public({
   const title = article?.title || (blog ? "Creator stories" : "Help center");
   return (
     <div className="akiba">
-      <Head>
-        <title>{title + " | AKIBA"}</title>
-        <link rel="canonical" href={origin + "/" + path} />
-        <meta
-          name="description"
-          content={
-            article?.description || "Discover creator resources on AKIBA."
-          }
-        />
-        <meta property="og:title" content={title + " | AKIBA"} />
-      </Head>
+      <ShareHead
+        origin={origin}
+        path={"/" + path}
+        title={title + " | AKIBA"}
+        description={
+          article?.description || "Discover creator resources on AKIBA."
+        }
+      />
       <Header user={user} />
       <main className="ak-wrap ak-public">
         <nav>

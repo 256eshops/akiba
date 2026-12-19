@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import sharp from "sharp";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -174,6 +175,62 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     "/sell/3d",
   ])
     assert.match(await get(page), /Start selling/);
+  const shareImage = base + "/images/akiba-share.jpg";
+  function checkShare(html, url, image = shareImage) {
+    const head = html.split("</head>")[0];
+    for (const property of ["title", "description", "image", "url"]) {
+      assert.equal(
+        head.split('property="og:' + property + '"').length,
+        2,
+        property,
+      );
+    }
+    assert.ok(head.includes('property="og:image" content="' + image + '"'));
+    assert.ok(head.includes('property="og:url" content="' + url + '"'));
+    assert.ok(head.includes('name="twitter:image" content="' + image + '"'));
+    return head;
+  }
+  await t.test(
+    "WhatsApp previews and browser icons work without a session or JavaScript",
+    async () => {
+      const options = {
+        headers: { "User-Agent": "WhatsApp/2.24.7.81 A" },
+        redirect: "manual",
+      };
+      for (const path of ["/", "/discover", "/preview/nansana", "/about"]) {
+        const response = await fetch(base + path, options);
+        assert.equal(response.status, 200);
+        const head = checkShare(await response.text(), base + path);
+        assert.match(head, /property="og:image:width" content="1200"/);
+        assert.match(head, /property="og:image:height" content="630"/);
+        for (const file of [
+          "favicon.svg",
+          "favicon.ico",
+          "favicon-32x32.png",
+          "apple-touch-icon.png",
+        ]) {
+          assert.ok(head.includes('href="/' + file + '"'));
+        }
+      }
+      for (const path of [
+        "/favicon.svg",
+        "/favicon.ico",
+        "/favicon-32x32.png",
+        "/apple-touch-icon.png",
+      ]) {
+        const r = await fetch(base + path, options);
+        assert.equal(r.status, 200);
+        assert.match(r.headers.get("content-type"), /^image\//);
+      }
+      const card = await fetch(shareImage, options);
+      assert.equal(card.status, 200);
+      assert.equal(card.headers.get("content-type"), "image/jpeg");
+      const { width, height } = await sharp(
+        Buffer.from(await card.arrayBuffer()),
+      ).metadata();
+      assert.deepEqual([width, height], [1200, 630]);
+    },
+  );
   await t.test(
     "AKIBA samples, category filters and product previews",
     async () => {
@@ -313,6 +370,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   const buyer = await signIn("signup", account());
   const product = {
     title: "Watercolour",
+    cover: "https://example.org/cover.jpg",
     price: "12.50",
     description: "Portraits",
     category: "shots",
@@ -324,6 +382,11 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   )[1];
   assert.doesNotMatch(await get("/discover"), /Watercolour/);
   await post("save", { ...product, id, published: "on" }, owner);
+  checkShare(
+    await get("/l/" + id + "?ref=discover"),
+    base + "/l/" + id,
+    product.cover,
+  );
   await post("save", { ...product, id }, buyer, 403);
   assert.match(await get("/discover?query=portrait"), /Watercolour/);
   await t.test(
@@ -786,6 +849,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       const guest = page.headers.get("set-cookie").split(";")[0];
       assert.match(guest, /ak_device=/);
       const html = await page.text();
+      checkShare(html, base + scholar.path);
       assert.match(html, /UGX 15,000/);
       assert.ok(!html.includes(asset) && !html.includes("771230001"));
       assert.equal(
