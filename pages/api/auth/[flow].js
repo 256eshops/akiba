@@ -15,6 +15,13 @@ function destination({ next, product }) {
       ? product
       : "";
   if (["/wallet", "/vault", "/create"].includes(next)) return next;
+  if (
+    typeof next === "string" &&
+    /^\/events(?:\/(?:new|manage|tickets(?:\/[a-f0-9-]{36})?|[a-f0-9-]{36}(?:\/(?:edit|manage|door))?))?$/.test(
+      next,
+    )
+  )
+    return next;
   if (next === "/checkout") return "/checkout" + (id ? "?id=" + id : "");
   return id ? "/l/" + id : "/dashboard";
 }

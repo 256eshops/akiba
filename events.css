@@ -1,0 +1,481 @@
+.ev {
+  padding-block: 22px 60px;
+  min-height: 68vh;
+  overflow-wrap: anywhere;
+}
+.ev-nav,
+.ev-callout,
+.ev-top,
+.ev-filters,
+.ev-search,
+.ev-card footer,
+.ev-place,
+.ev-meta span,
+.ev-pass header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ev-nav {
+  gap: clamp(16px, 3vw, 36px);
+  font-weight: 650;
+  color: #53685d;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.ev-nav a {
+  padding: 12px 0;
+  border-bottom: 3px solid transparent;
+}
+.ev-nav a[aria-current],
+.ev-nav a:hover {
+  border-color: #ee7519;
+  color: var(--pine);
+}
+.ev-nav a:last-child {
+  margin-left: auto;
+  color: var(--green);
+}
+.ev-callout {
+  border-radius: 15px;
+  background: #123e31;
+  color: white;
+  margin-top: 24px;
+  padding: 16px 22px;
+  gap: 17px;
+}
+.ev-callout svg:first-child {
+  color: #ffae58;
+  transform: rotate(-13deg);
+}
+.ev-callout svg:last-child {
+  margin-left: auto;
+}
+.ev-callout strong,
+.ev-callout small {
+  display: block;
+}
+.ev-callout small {
+  color: #f5efe5;
+}
+.ev-hero {
+  position: relative;
+  isolation: isolate;
+  background: #103f30;
+  overflow: hidden;
+  border-radius: 25px;
+  color: #fff9ee;
+  padding: clamp(24px, 4vw, 52px);
+}
+.ev-hero > div {
+  width: 56%;
+}
+.ev-hero img {
+  width: 43%;
+  height: 88%;
+  object-fit: contain;
+  position: absolute;
+  right: 1%;
+  top: 6%;
+  z-index: -1;
+}
+.ev-hero p {
+  margin: 10px 0 26px;
+  color: #e2ece7;
+  font-size: 17px;
+}
+.ev-search {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 6px 6px 17px;
+  gap: 10px;
+  background: white;
+  color: #173c2d;
+}
+.ev-search input {
+  min-width: 0;
+  width: 100%;
+  height: 42px;
+  background: transparent;
+}
+.ev-search svg,
+.ev-meta svg,
+.ev-place svg {
+  flex: none;
+}
+.ev-search button {
+  white-space: nowrap;
+  flex: none;
+  padding: 11px 19px;
+  background: #fa943c;
+  color: #241709;
+  font-weight: 750;
+  border-radius: 9px;
+}
+.ev-top,
+.ev-card footer,
+.ev-pass header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ev-top {
+  margin: 34px 0 20px;
+}
+.ev-filters a,
+.ev-tag {
+  display: inline-flex;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 40px;
+  font-size: 14px;
+  align-self: start;
+  justify-self: start;
+}
+.ev-filters a {
+  background: white;
+  border: 1px solid var(--line);
+}
+.ev-tag,
+.ev-filters a[aria-current] {
+  color: #095035;
+  background: #e2f4e5;
+  text-transform: capitalize;
+}
+.ev-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin-bottom: 24px;
+}
+.ev-card,
+.ev-order {
+  background: white;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+}
+.ev-card {
+  display: flex;
+  flex-direction: column;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.ev-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 16px #183d2210;
+}
+.ev-card > div:last-child {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 9px;
+}
+.ev-card h3 {
+  font-size: 21px;
+}
+.ev-card strong {
+  color: #a1460b;
+  font-size: 14px;
+}
+.ev-place {
+  color: #52685a;
+  font-size: 15px;
+  padding-bottom: 12px;
+}
+.ev-card footer {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  color: var(--green);
+}
+.ev-image {
+  aspect-ratio: 2/1;
+  background: #123e31;
+  overflow: hidden;
+}
+.ev-image img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ev-image.no-cover img {
+  object-fit: contain;
+  padding: 3%;
+}
+.ev-empty {
+  text-align: center;
+  background: white;
+  border: 1px dashed #c5d6ca;
+  border-radius: 22px;
+  padding: 52px 18px;
+  display: grid;
+  gap: 15px;
+  justify-items: center;
+}
+.ev-empty svg {
+  color: #d06415;
+}
+.ev-empty .ak-cta svg {
+  color: white;
+}
+.ev-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.ev-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(352px, 1fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: start;
+}
+.ev-columns .ev-image {
+  border-radius: 18px;
+}
+.ev-columns h1,
+.ev-reader h1 {
+  font-size: clamp(28px, 3.2vw, 40px);
+}
+.ev-checkout {
+  box-shadow: 0 5px 30px #173d2710;
+}
+.ev-checkout fieldset {
+  min-width: 0;
+}
+.ev-meta {
+  display: grid;
+  gap: 9px;
+  color: #3d5549;
+  font-size: 16px;
+}
+.ev-meta svg {
+  color: #b95c18;
+}
+.ev-description {
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+.ev-reader {
+  max-width: 760px;
+  margin: auto;
+}
+.ev-type {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 2fr 1fr 1fr;
+  align-items: end;
+}
+.ev-type button {
+  grid-column: 1/-1;
+}
+.ev-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.ev-metrics div {
+  padding: 22px 16px;
+  border-radius: 15px;
+  background: #f8e8d3;
+}
+.ev-metrics div:nth-child(2) {
+  background: #def1da;
+}
+.ev-metrics div:last-child {
+  background: var(--pine);
+  color: white;
+}
+.ev-order {
+  padding: 16px;
+}
+.ev-order button.ug-row {
+  width: 100%;
+  text-align: left;
+}
+.ev-order .ev-flow {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.ev-danger {
+  color: #aa380e;
+  font-weight: 700;
+  text-align: left;
+}
+.ev-alert {
+  position: sticky;
+  top: 14px;
+  z-index: 1;
+}
+.ev-pass {
+  text-align: center;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 18px;
+  overflow: hidden;
+  padding-bottom: 20px;
+}
+.ev-pass header {
+  background: #103f30;
+  color: #fff9ed;
+  padding: 22px;
+  gap: 15px;
+  border-bottom: 5px solid #f68b31;
+}
+.ev-pass img {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  height: auto;
+}
+.ev-pass code {
+  display: block;
+  letter-spacing: 0.05em;
+  margin-bottom: 10px;
+}
+.ev-result {
+  padding: 23px;
+  border-radius: 16px;
+  font-size: 18px;
+}
+.ev-result svg,
+.ev-reader strong svg {
+  display: inline;
+  vertical-align: middle;
+}
+.ev-result.ok {
+  background: #d2f6d6;
+  color: #095335;
+}
+.ev-result.stop {
+  background: #ffe5dc;
+  color: #912b0b;
+}
+.ev-video {
+  max-height: 48vh;
+  background: black;
+  border-radius: 16px;
+}
+@media (max-width: 1210px) {
+  .ak-header nav svg {
+    display: none;
+  }
+  .ak-header nav {
+    gap: 18px;
+  }
+}
+@media (max-width: 980px) {
+  .ev-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ev-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr);
+    gap: 22px;
+  }
+}
+@media (max-width: 800px) {
+  .ev-columns {
+    grid-template-columns: 1fr;
+  }
+  .ev-hero > div {
+    width: 100%;
+  }
+  .ev-hero img {
+    width: 30%;
+    right: 2%;
+    height: auto;
+    top: 18px;
+  }
+  .ev-hero p {
+    font-size: 15px;
+    width: 70%;
+    margin-bottom: 18px;
+  }
+  .ev-hero h1 {
+    font-size: 30px;
+    max-width: 72%;
+  }
+  .ev-nav {
+    font-size: 14px;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .ev-nav a:last-child {
+    margin: 0;
+  }
+}
+@media (max-width: 590px) {
+  .ev-cards {
+    grid-template-columns: 1fr;
+  }
+  .ev {
+    padding-top: 5px;
+  }
+  .ev-hero {
+    padding: 22px 15px 15px;
+    border-radius: 18px;
+  }
+  .ev-hero img {
+    width: 38%;
+    top: 24px;
+    right: 0;
+  }
+  .ev-hero p {
+    width: 66%;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .ev-hero h1 {
+    font-size: 27px;
+  }
+  .ev-nav {
+    font-size: 13px;
+  }
+  .ev-hero .ev-search {
+    padding-left: 11px;
+    gap: 6px;
+  }
+  .ev-search button {
+    padding: 9px 12px;
+    font-size: 14px;
+  }
+  .ev-filters {
+    gap: 6px;
+  }
+  .ev-filters a {
+    padding: 7px 10px;
+  }
+  .ev-type {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ev-type label:first-child {
+    grid-column: 1/-1;
+  }
+  .ev-metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .ev-metrics div {
+    padding: 15px;
+  }
+  .ev-metrics div:last-child {
+    grid-column: 1/-1;
+  }
+  .ev-top {
+    margin: 24px 0 16px;
+  }
+  .ev-callout {
+    padding: 12px 15px;
+    gap: 12px;
+  }
+  .ev-pass code {
+    font-size: 12px;
+    padding: 0 12px;
+  }
+}

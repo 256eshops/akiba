@@ -1,3 +1,4 @@
+import { eventTests, gatewayEventTests } from "./tests/events.mjs";
 import Stripe from "stripe";
 import { get as httpGet } from "node:http";
 import sharp from "sharp";
@@ -1101,6 +1102,16 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       await api("file?id=" + sale, null, guest, 403);
     },
   );
+  await eventTests(t, {
+    db,
+    base,
+    get,
+    getProps,
+    owner,
+    buyer,
+    signIn,
+    account,
+  });
 });
 
 test("Gateway verifies references and amounts before fulfilling signed callbacks", async (t) => {
@@ -1114,6 +1125,8 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
     [
       "--require",
       "./tests/gateway-fixture.cjs",
+      "--require",
+      "./tests/workos-fixture.cjs",
       "node_modules/next/dist/bin/next",
       "start",
       "-H",
@@ -1134,6 +1147,13 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
         PAWAPAY_LIVE: "0",
         AKIBA_SIMULATOR: "0",
         MOMO_CALLBACK_SECRET: secret,
+        CRON_SECRET: secret,
+        WORKOS_CLIENT_ID: "client_fixture",
+        WORKOS_API_KEY: "sk_test_" + randomUUID(),
+        WORKOS_COOKIE_PASSWORD: randomUUID(),
+        RESEND_API_KEY: "mail-fixture",
+        MAIL_FROM: "tickets@example.org",
+        AKIBA_REVIEWERS: "review@example.org",
       },
     },
   );
@@ -1215,4 +1235,12 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
       );
     }
   }
+  await t.test(
+    "Ticket scheduler recovers closed checkouts, refund retries and failures",
+    async () => {
+      await gatewayEventTests(base, secret, async (sql) =>
+        db.prepare(sql).all(),
+      );
+    },
+  );
 });

@@ -41,7 +41,7 @@ const date = (n) =>
     month: "short",
     year: "numeric",
   });
-function Mode({ mode }) {
+export function Mode({ mode }) {
   return mode === "live" ? null : (
     <div className="ug-note">
       {mode === "disabled"
@@ -52,7 +52,7 @@ function Mode({ mode }) {
     </div>
   );
 }
-function useAction() {
+export function useAction() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function run(fn) {
@@ -77,7 +77,7 @@ function useAction() {
     ),
   };
 }
-function Share({ title, path, origin }) {
+export function Share({ title, path, origin }) {
   const [copied, copy] = useState(false),
     url = origin + path;
   return (
@@ -112,7 +112,7 @@ function Share({ title, path, origin }) {
     </div>
   );
 }
-function Phone({ fixed }) {
+export function Phone({ fixed }) {
   return (
     <div className="ug-fields">
       <label>
@@ -909,6 +909,19 @@ export default function Uganda(props) {
           </a>
         )}
       </div>
+      {view === "create" ? (
+        <a className="ug-link" href="/events/new">
+          Organizing an event? Sell tickets →
+        </a>
+      ) : view === "vault" ? (
+        <a className="ug-link" href="/events/tickets">
+          My event tickets →
+        </a>
+      ) : (
+        <a className="ug-link" href="/events/manage">
+          Manage events →
+        </a>
+      )}
       {props.reviewer && (
         <a href="/review" className="ug-link">
           Review wallets and disputes
@@ -1004,10 +1017,32 @@ function Decide({ subject, actions }) {
     </>
   );
 }
-function Review({ cases, wallets }) {
+function Review({ cases, wallets, refunds }) {
   return (
     <section className="ug-page ug-stack">
       <h1>Marketplace review</h1>
+      <h2>Failed ticket refunds</h2>
+      {!refunds.length && <p>No refunds need review.</p>}
+      {refunds.map((r) => (
+        <article key={r.refund_id} className="ug-stack ug-card">
+          <h3>
+            {r.title} · {ugx(r.amount)}
+          </h3>
+          <span>
+            {r.mode} · Booking {r.id}
+          </span>
+          <small>Failed refund {r.refund_id}</small>
+          <p>
+            Confirm with the provider that the previous refund failed and no
+            manual refund was sent. A retry queues a new request for the full
+            amount.
+          </p>
+          <Decide
+            subject={r.refund_id}
+            actions={[["retryRefund", "Queue refund retry"]]}
+          />
+        </article>
+      ))}
       <h2>Open disputes</h2>
       <p>
         Upheld cases revoke the disputed license, stop unsent transfers and

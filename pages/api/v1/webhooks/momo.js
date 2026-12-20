@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { eventJobs } from "../../../../lib/event-jobs";
 import { query } from "../../../../lib/db";
 import { refreshOrder, payouts } from "../../../../lib/momo";
 import { paymentMode } from "../../../../lib/ak-config";
@@ -44,6 +45,13 @@ export default async function handler(req, res) {
     } catch (error) {
       return res.status(error.http || 502).end();
     }
+  if (body?.refundId) {
+    const [row] = await query(
+      "SELECT id FROM ak_bookings WHERE refund_id=$1 AND state='refunding'",
+      String(body.refundId),
+    );
+    if (row) await eventJobs(row.id);
+  }
   if (body?.payoutId) await payouts();
   return res.status(204).end();
 }

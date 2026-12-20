@@ -1,0 +1,20 @@
+<svg viewBox="0 0 480 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <path id="stub" d="M18 0H307Q325 0 325 18V60A19 19 0 0 0 325 98V140Q325 158 307 158H18Q0 158 0 140V98A19 19 0 0 0 0 60V18Q0 0 18 0Z"/>
+ <pattern id="weave" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M22 0 44 22 22 44 0 22Z" stroke="#ffad52" stroke-width="3"/><path d="M22 10 34 22 22 34 10 22Z" fill="#f48323"/></pattern>
+ <pattern id="bars" width="14" height="30" patternUnits="userSpaceOnUse"><path d="M0 0V30M4 0V30M10 0V30" stroke="#153d2e" stroke-width="2.4"/></pattern>
+</defs>
+<circle cx="239" cy="136" r="124" fill="#20634c"/>
+<g stroke="#fcb55f" stroke-width="4" stroke-linecap="round"><path d="M43 79 20 69M58 57 42 34M411 175l30 4M403 194l17 21"/></g>
+<g transform="translate(107 10) rotate(11 163 79)"><use href="#stub" fill="#e97f1f"/><path d="M19 12H305V145H19Z" fill="url(#weave)"/></g>
+<g transform="translate(72 74) rotate(-10 163 79)">
+ <use href="#stub" fill="#0a3427" transform="translate(0 8)" opacity=".55"/>
+ <use href="#stub" fill="#fff6df"/>
+ <path stroke="#ab967d" stroke-width="2" stroke-dasharray="5 5" d="M248 2V156"/>
+ <path d="M247 15H372V46H247Z" transform="rotate(90 280 30) translate(20 -3)" fill="url(#bars)"/>
+ <path d="M34 30H223M34 126H223" stroke="#194331" stroke-width="3"/>
+ <circle cx="76" cy="78" r="36" fill="#ffac45"/>
+ <path d="m76 48 8 20 22 2-17 15 5 22-18-12-19 12 6-22-17-15 22-2Z" fill="#a63c0a"/>
+ <path stroke="#154332" stroke-width="9" stroke-linecap="round" d="M133 77v6m14-18v28m15-43v56m15-44v33m15-23v11m15-26v44m15-27v8"/>
+</g>
+</svg>

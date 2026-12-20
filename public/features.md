@@ -2,6 +2,8 @@
 
 Explore digital products from African creators across Scholar, Shamba, Books, Beats, Shots and Build.
 
+- [Explore events](/events) and download passes from [My tickets](/events/tickets).
+- [Host an event](/events/new), track bookings and [check in guests](/events/manage).
 - Search the [marketplace](/discover) by product or creator.
 - Save a listing and return to [saved products](/saved).
 - Find downloads and manage memberships under [Orders](/library).

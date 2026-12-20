@@ -1,6 +1,12 @@
 # AKIBA
 
-AKIBA is a standalone Next.js 16 marketplace for African creators. Home, Explore, Vault, Saved and the creator tools share the same responsive interface. The design uses OpenUI React components, Lucide icons and locally bundled DM Sans.
+AKIBA is a standalone Next.js 16 marketplace for African creators. Home, Explore, Events, Vault, Saved and the creator tools share the same responsive interface. The design uses OpenUI React components, Lucide icons and locally bundled DM Sans.
+
+## Event ticketing
+
+Open [Events](/events) to browse or publish an event. Signed-in buyers can reserve free tickets, pay in UGX by Mobile Money and download individual QR passes from [My tickets](/events/tickets). [Manage events](/events/manage) covers sales, door staff, online admission, cancellation and refund tracking.
+
+Before deployment, apply [the events migration](supabase/migrations/20260603000000_events.sql) after the two existing migrations. Configure an authenticated one-minute worker for payment recovery. See [the ticketing operations guide](EVENTS.md) for setup, payout timing, testing and launch checks.
 
 ## Marketplace previews
 
@@ -23,12 +29,12 @@ AKIBA connects a creator's WhatsApp audience to paid files, a buyer vault and a 
 
 ### Operations and deployment
 
-- Apply both migrations in order before deploying. Use separate databases for simulator, sandbox and live. The first Mobile Money write binds the database mode. Use the Vercel Node runtime. Files are split into 1 MiB requests and stored in the private schema as Base64. Upload limit is 100 MiB per asset. Generation and delivery currently assemble files in memory. Before scaling, test large files, render time, function memory, database capacity and mobile bandwidth on the actual hosting plan. Review scanning, retention of incomplete uploads and migration to private object storage.
+- Apply all three migrations in order before deploying. Use separate databases for simulator, sandbox and live. The first Mobile Money write binds the database mode. Use the Vercel Node runtime. Files are split into 1 MiB requests and stored in the private schema as Base64. Upload limit is 100 MiB per asset. Generation and delivery currently assemble files in memory. Before scaling, test large files, render time, function memory, database capacity and mobile bandwidth on the actual hosting plan. Review scanning, retention of incomplete uploads and migration to private object storage.
 - With no gateway token the Mobile Money path stays disabled. Set `PAWAPAY_TOKEN` for the pawaPay v2 sandbox. Validate both provider codes, prediction, limits, status fields, retries and customer prompts with the contracted provider. Wallet verification uses Africa's Talking (`AT_USERNAME`, `AT_API_KEY`) and can send real SMS even in gateway sandbox mode. Only use approved numbers. Never collect a PIN. WorkOS handles identity. The SMS code verifies the wallet phone.
 - After merchant approval and end-to-end provider testing, use live credentials with `PAWAPAY_LIVE=1` on a clean production database. Outgoing payouts additionally require `AKIBA_LIVE_PAYOUTS=1`. Validate local data protection, AML/KYC, tax, refunds, reversal procedures and escrow obligations with qualified reviewers before handling real funds. Provider fees come out of operating margin. Payout timing depends on the provider.
-- Buyers poll for confirmation every two seconds. An optional trusted relay can POST raw JSON containing `depositId` or `payoutId` to `/api/v1/webhooks/momo` with a hex HMAC-SHA256 of the bytes in `x-callback-signature` using `MOMO_CALLBACK_SECRET`. The relay must authenticate the upstream callback. Direct gateway signature formats require adaptation. A callback only triggers a new authenticated provider status lookup. The ledger, transfers and license are committed together after a match.
+- Buyers poll for confirmation every two seconds. An optional trusted relay can POST raw JSON containing `depositId`, `refundId` or `payoutId` to `/api/v1/webhooks/momo` with a hex HMAC-SHA256 of the bytes in `x-callback-signature` using `MOMO_CALLBACK_SECRET`. The relay must authenticate the upstream callback. Direct gateway signature formats require adaptation. A callback only triggers a new authenticated provider status lookup. The ledger, transfers and license are committed together after a match.
 - Unverified creators' first three completed sales have a 24-hour payout hold. Set `AKIBA_REVIEWERS` to trusted verified WorkOS email addresses. Review registration numbers externally, then record decisions at `/review`. Reports from the vault pause unsubmitted transfers on that order. Upholding a case unpublishes the listing and revokes online access for that purchase. Review already submitted payouts, refunds and failed transfers with the provider manually. Revocation does not reverse settled payments.
-- Set a strong `CRON_SECRET`. Vercel Cron requests `GET /api/v1/reconcile` at 22:00 UTC (01:00 Kampala). It checks 15 pending orders and up to 12 due transfers per call. Use a frequent authenticated scheduler for timely release, callback recovery and volume beyond these batches. Monitor the JSON response for unavailable providers, ledger imbalances and up to 100 unmatched entries. Compare with cumulative **settled** provider transactions by posting the following normalized body to the same route, in batches of up to 500 entries. Both methods require `Authorization: Bearer <CRON_SECRET>`. Replace the placeholder reference with the provider deposit or payout UUID. Import statements using a trusted process. No external statements are fetched automatically.
+- Set a strong `CRON_SECRET`. Vercel Cron requests `GET /api/v1/reconcile` at 22:00 UTC (01:00 Kampala). It checks 15 pending orders and up to 12 due transfers per call. Use a frequent authenticated scheduler for timely release, callback recovery and volume beyond these batches. Monitor the JSON response for unavailable providers, ledger imbalances and up to 100 unmatched entries. Compare with cumulative **settled** provider transactions by posting the following normalized body to the same route, in batches of up to 500 entries. Both methods require `Authorization: Bearer <CRON_SECRET>`. Replace the placeholder reference with the provider deposit, refund or payout UUID. Import statements using a trusted process. No external statements are fetched automatically.
 
 ```json
 {"entries":[{"kind":"deposit","currency":"UGX","amount":15000,"reference":"<deposit UUID>"}]}
@@ -68,7 +74,7 @@ On an existing Akiba SQLite database, the first matching verified WorkOS email l
 
 ## Connect Supabase when ready
 
-1. Create a Supabase project for this environment. Run the [initial migration](supabase/migrations/20260601000000_akiba.sql) followed by the [wallet and vault migration](supabase/migrations/20260602000000_vault.sql) in its SQL Editor. Existing projects with the first migration only need the second. This creates a private `akiba` schema. Keep it out of the Data API's exposed schemas. The app uses PostgreSQL directly and WorkOS handles identity.
+1. Create a Supabase project for this environment. Run the [initial migration](supabase/migrations/20260601000000_akiba.sql), the [wallet and vault migration](supabase/migrations/20260602000000_vault.sql) and the [events migration](supabase/migrations/20260603000000_events.sql) in that order in its SQL Editor. Skip migrations already applied. This creates a private `akiba` schema. Keep it out of the Data API's exposed schemas. The app uses PostgreSQL directly and WorkOS handles identity.
 2. In **Connect**, copy the **Transaction pooler** PostgreSQL URI (port 6543). Substitute the URL-encoded database password. Set `SUPABASE_DB_URL` in the server environment. The app uses verified TLS. If needed, set `SUPABASE_CA_CERT` to the database root certificate in PEM format. The database role needs schema usage and table read/write privileges.
 3. Restart locally or redeploy on Vercel. Sign in and create a draft, then verify the member and product rows in the `akiba` schema. Leave all database and WorkOS secrets out of browser code. Supabase client keys are unnecessary.
 
@@ -94,14 +100,14 @@ Set `APP_URL` to the exact site origin (for example, `https://shop.example.com`)
 
 | Variable | Purpose |
 | --- | --- |
-| SUPABASE_DB_URL | Supabase PostgreSQL transaction pooler URI. Apply the migration before first use. |
+| SUPABASE_DB_URL | Supabase PostgreSQL transaction pooler URI. Apply all three migrations before first use. |
 | SUPABASE_CA_CERT | Optional PEM root certificate for database TLS. |
 | APP_URL | Canonical HTTPS origin without a trailing slash for AuthKit, invitation links and Stripe redirects. |
 | WORKOS_CLIENT_ID, WORKOS_API_KEY | AuthKit environment credentials. |
 | WORKOS_COOKIE_PASSWORD | Server-only random secret of at least 32 characters for sealing sessions. |
 | STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET | Configure both for paid checkout. Enable Stripe Connect Express and the customer portal in Stripe test mode first. |
 | STRIPE_TAX | Set to 1 only after configuring Stripe Tax. Automatic calculation does not register the operator or remit taxes. |
-| RESEND_API_KEY, MAIL_FROM | Optional. Requires APP_URL and a verified sender for optional broadcasts to consenting followers. |
+| RESEND_API_KEY, MAIL_FROM | Requires APP_URL and a verified sender for ticket receipts and opt-in creator broadcasts. |
 | SELL_3D_ENABLED | Set to false to hide the 3D page. |
 
 Configure Stripe to send the following account events to `/api/stripe`.

@@ -13,6 +13,7 @@ const menu = [
   ["UGX wallet", "/wallet"],
   ["Publish in UGX", "/create"],
   ["Dashboard", "/dashboard"],
+  ["Events", "/events/manage"],
   ["Products", "/products"],
   ["Customers", "/customers"],
   ["Sales", "/dashboard/sales"],

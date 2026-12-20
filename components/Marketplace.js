@@ -11,6 +11,7 @@ import {
   Headphones,
   House,
   Compass,
+  Ticket,
   ShoppingBag,
   ShoppingCart,
   Plus,
@@ -37,6 +38,7 @@ const icons = [GraduationCap, Sprout, BookOpen, Headphones, Camera, House];
 const links = [
   ["/", "Home", House, ["home"]],
   ["/discover", "Explore", Compass, ["discover", "product", "preview"]],
+  ["/events", "Events", Ticket, ["events"]],
   ["/vault", "Vault", ShoppingBag, ["library", "vault"]],
   ["/saved", "Saved", Bookmark, ["saved", "wishlists"]],
 ];
@@ -130,6 +132,9 @@ export function Header({ user, view }) {
                       <a href="/signup">Create account</a>
                     </>
                   )}
+                  <a href="/events/tickets">My tickets</a>
+                  <a href="/events/manage">Manage events</a>
+                  <a href="/saved">Saved products</a>
                   <a href="/library">USD orders</a>
                   <a href="/help">Help center</a>
                 </div>
@@ -150,7 +155,7 @@ export function Header({ user, view }) {
           </span>
           Create
         </a>
-        {nav.slice(2)}
+        {nav.slice(2, 4)}
       </nav>
     </>
   );
@@ -450,6 +455,14 @@ export default function Marketplace(props) {
             <SearchBar />
           </section>
           <CategoryTiles />
+          <a href="/events" className="ev-callout">
+            <Ticket size={26} />
+            <span>
+              <strong>Events in Uganda</strong>
+              <small>Find tickets or host an event</small>
+            </span>
+            <ArrowRight size={22} />
+          </a>
         </>
       )}
       <section className="ak-section">
