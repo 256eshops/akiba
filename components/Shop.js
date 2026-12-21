@@ -70,6 +70,7 @@ export default function Shop({
   paid,
   demo,
   archived,
+  unavailable,
   messages = [],
 }) {
   const [p = {}] = rows;
@@ -187,7 +188,16 @@ export default function Shop({
       </>
     );
   if (view === "checkout") {
+    if (unavailable)
+      return (
+        <p role="status">
+          Checkout is temporarily unavailable. Please try again later.
+        </p>
+      );
     const amount = total(rows);
+    const login =
+      "/login?next=/checkout" +
+      (id ? "&product=" + encodeURIComponent(id) : "");
     return (
       <>
         <h1>Checkout</h1>
@@ -256,10 +266,7 @@ export default function Shop({
             <div className="panel pad">
               <h2>Subtotal {money(amount)}</h2>
               {!user && p.kind === "membership" ? (
-                <a
-                  className="btn"
-                  href={"/login?next=/checkout" + (id ? "&product=" + id : "")}
-                >
+                <a className="btn" href={login}>
                   Log in to check out
                 </a>
               ) : id && p.variants ? (
@@ -276,7 +283,7 @@ export default function Shop({
                         Guest purchases stay available on this browser for 30
                         days. Sign up here with the same email to keep them.
                       </p>
-                      <a href="/login?next=/checkout">Log in instead</a>
+                      <a href={login}>Log in instead</a>
                     </>
                   )}
                   <button disabled={!!amount && !demo && !paid}>
@@ -301,8 +308,8 @@ export default function Shop({
       <h1>My orders</h1>
       {!user && (
         <p>
-          <a href="/signup">Create an account</a> with the same email on this
-          device within 30 days to keep your purchases.
+          <a href="/signup?next=/library">Create an account</a> with the same
+          email on this device within 30 days to keep your purchases.
         </p>
       )}
       <a href={archived ? "/library" : "/library?archived=1"}>

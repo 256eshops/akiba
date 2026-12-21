@@ -1,3 +1,4 @@
+import { storeReturnPath } from "../../../lib/return-path.mjs";
 import { databaseUrl } from "../../../lib/database-config.mjs";
 import { randomUUID } from "node:crypto";
 import { digest, query } from "../../../lib/db";
@@ -15,7 +16,7 @@ function destination({ next, product }) {
     typeof product === "string" && /^[a-f0-9-]{36}$/.test(product)
       ? product
       : "";
-  if (["/wallet", "/vault", "/create"].includes(next)) return next;
+  if (storeReturnPath(next)) return next;
   if (
     typeof next === "string" &&
     /^\/events(?:\/(?:new|manage|tickets(?:\/[a-f0-9-]{36})?|[a-f0-9-]{36}(?:\/(?:edit|manage|door))?))?$/.test(

@@ -111,6 +111,22 @@ test("Vercel sign-in reports only invalid settings and never outputs values", as
   assert.match(body, /WORKOS_COOKIE_PASSWORD must be at least 32/);
   assert.match(body, /SUPABASE_DB_URL is missing/);
   assert.doesNotMatch(body, /APP_URL|WORKOS_API_KEY/);
+  for (const path of [
+    "/",
+    "/events",
+    "/discover",
+    "/vault",
+    "/saved",
+    "/cart_items_count",
+    "/checkout",
+  ]) {
+    const response = await fetch(base + path, {
+      headers: { cookie: "session=expired; cart=expired" },
+    });
+    assert.equal(response.status, 200, path);
+    if (path === "/checkout")
+      assert.match(await response.text(), /temporarily unavailable/);
+  }
   for (const secret of [key, password])
     assert.ok(!(body + logs).includes(secret));
 });
@@ -335,11 +351,12 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     assert.equal(r.status, status, action);
     return r.headers.get("set-cookie")?.split(";")[0];
   }
-  async function begin(flow, { email, next = "" }) {
-    const res = await fetch(
-      base + "/" + flow + "?next=" + encodeURIComponent(next),
-      { redirect: "manual" },
-    );
+  async function begin(flow, { email, next = "", product }) {
+    const query = new URLSearchParams({ next });
+    if (product) query.set("product", product);
+    const res = await fetch(base + "/" + flow + "?" + query, {
+      redirect: "manual",
+    });
     assert.equal(res.status, 303, await res.text());
     const url = new URL(res.headers.get("location"));
     assert.equal(url.origin, "https://api.workos.com");
@@ -373,7 +390,9 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     assert.equal(res.status, 303, await res.text());
     assert.equal(
       res.headers.get("location"),
-      account.next === "/checkout" ? "/checkout" : "/dashboard",
+      ["/checkout", "/library"].includes(account.next)
+        ? account.next
+        : "/dashboard",
     );
     const cookie = res.headers
       .getSetCookie()
@@ -408,6 +427,42 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         "recover",
       ])
         await post(action, {}, "", 410);
+    },
+  );
+  async function checkReturn(path, credentials) {
+    const redirect = await fetch(base + path, { redirect: "manual" });
+    assert.equal(redirect.status, 307, path);
+    const login = new URL(redirect.headers.get("location"), base);
+    assert.equal(login.pathname, "/login");
+    assert.equal(login.searchParams.get("next"), path);
+    const resume = await begin("login", { ...credentials, next: path });
+    assert.equal((await resume()).headers.get("location"), path);
+  }
+  await t.test(
+    "Sign-in keeps the requested creator or library page",
+    async () => {
+      const credentials = account();
+      for (const path of [
+        "/products/new",
+        "/products",
+        "/library",
+        "/library?archived=1",
+        "/library/purchase/" + randomUUID(),
+        "/products/" + randomUUID() + "/edit",
+        "/settings/team",
+        "/dashboard/sales",
+        "/create",
+        "/wallet",
+      ])
+        await checkReturn(path, credentials);
+      for (const next of [
+        "//example.org",
+        "/settings/team?invite=bad&url=evil",
+        "/products/../login",
+      ]) {
+        const resume = await begin("login", { ...credentials, next });
+        assert.equal((await resume()).headers.get("location"), "/dashboard");
+      }
     },
   );
   const seller = account();
@@ -452,6 +507,19 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     base + "/l/" + id,
     product.cover,
   );
+  await t.test("Guest login keeps a direct checkout item", async () => {
+    const html = await get("/checkout?id=" + id);
+    assert.ok(html.includes("/login?next=/checkout&amp;product=" + id));
+    const resume = await begin("login", {
+      ...account(),
+      next: "/checkout",
+      product: id,
+    });
+    assert.equal(
+      (await resume()).headers.get("location"),
+      "/checkout?id=" + id,
+    );
+  });
   await post("save", { ...product, id }, buyer, 403);
   assert.match(await get("/discover?query=portrait"), /Watercolour/);
   await t.test(
@@ -743,8 +811,14 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       const customer = account();
       const cart = await post("add", { id });
       const visitor = await post("pay", { email: customer.email }, cart);
-      assert.match(await get("/library", visitor), /Private tutorial/);
-      const claimed = await signIn("signup", customer, visitor);
+      const guestLibrary = await get("/library", visitor);
+      assert.match(guestLibrary, /Private tutorial/);
+      assert.ok(guestLibrary.includes("/signup?next=/library"));
+      const claimed = await signIn(
+        "signup",
+        { ...customer, next: "/library" },
+        visitor,
+      );
       assert.match(await get("/library", claimed), /Private tutorial/);
       assert.equal(
         (
@@ -779,6 +853,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     );
     const invitation = (await getProps("/settings/team", owner)).rows[0];
     const path = "/settings/team?invite=" + invitation.id;
+    await checkReturn(path, editor);
     assert.equal((await getProps(path, session)).invitation.role, "editor");
     await post("join", { id: invitation.id }, session);
     assert.equal((await getProps("/products", session)).shared.length, 3);
