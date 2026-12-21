@@ -1,3 +1,5 @@
+import { X509Certificate } from "node:crypto";
+import { createSecureContext } from "node:tls";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { databaseUrl, postgresOptions } from "../lib/database-config.mjs";
@@ -68,4 +70,57 @@ test("Public helpers use only the publishable key with no shared server session"
   } finally {
     process.env = saved;
   }
+});
+
+test("Supabase hosts trust the official production CA and still verify TLS", () => {
+  for (const host of [
+    "aws-1-eu-central-1.pooler.supabase.com:6543",
+    "db.example.supabase.co:5432",
+  ]) {
+    const { ssl } = postgresOptions({
+      POSTGRES_URL:
+        "postgres://postgres.example:fake@" +
+        host +
+        "/postgres?sslmode=no-verify",
+    });
+    assert.equal(ssl.rejectUnauthorized, true);
+    assert.equal(ssl.checkServerIdentity, undefined);
+    assert.ok(Array.isArray(ssl.ca));
+    const root = new X509Certificate(ssl.ca.at(-1));
+    assert.equal(root.ca, true);
+    assert.equal(
+      root.fingerprint256,
+      "80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA",
+    );
+    assert.ok(root.verify(root.publicKey));
+    assert.ok(ssl.ca.length > 1);
+    assert.doesNotThrow(() => createSecureContext({ ca: ssl.ca }));
+  }
+});
+
+test("Trust changes are scoped to Supabase and respect the explicit CA", () => {
+  for (const host of [
+    "localhost",
+    "db.example.supabase.co.invalid",
+    "aws-1.pooler.supabase.com.invalid",
+  ]) {
+    const { ssl } = postgresOptions({
+      POSTGRES_URL: "postgres://postgres:fake@" + host + "/postgres",
+    });
+    assert.equal(ssl.ca, undefined);
+    assert.equal(ssl.rejectUnauthorized, true);
+  }
+  const env = {
+    POSTGRES_URL:
+      "postgres://postgres.example:fake@aws-1-eu-central-1.pooler.supabase.com:6543/postgres",
+    SUPABASE_CA_CERT: "first\\nsecond",
+  };
+  assert.equal(postgresOptions(env).ssl.ca, "first\nsecond");
+  assert.throws(
+    () =>
+      postgresOptions({
+        POSTGRES_URL: env.POSTGRES_URL + "?host=other.example",
+      }),
+    /host/,
+  );
 });
