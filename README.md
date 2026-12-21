@@ -80,6 +80,8 @@ On an existing Akiba SQLite database, the first matching verified WorkOS email l
 
 AKIBA checks `SUPABASE_DB_URL`, then `DATABASE_URL`, then `POSTGRES_URL`. Remove stale overrides when using the Vercel integration. The role needs schema usage and table read/write privileges. TLS verification stays enabled. Local runs with no database URL use SQLite. Vercel requires PostgreSQL for sign-in and commerce. Setting the two public variables alone does not enable database access or copy existing data.
 
+The server trusts the Supabase Root 2021 CA for shared pooler and direct Supabase database hosts. Certificate and hostname checks stay enabled. When Supabase rotates its root, update the PEM in `lib/supabase-ca.mjs` from the official Supabase CLI and verify its SHA-256 fingerprint in `tests/supabase.mjs`. For a project-specific CA, use the PEM from Database Settings → SSL Configuration as `SUPABASE_CA_CERT`. Redeploy after changing server variables.
+
 For public Supabase API calls, import `createClient` from `utils/supabase/client.mjs` in the browser or `utils/supabase/server.mjs` in a Pages Router API route or `getServerSideProps`. These helpers do not store sessions. WorkOS handles sign-in and refresh. Keep member, wallet, product and ticket operations on the server through `lib/db.js`. Never place a PostgreSQL URI or secret key in a public variable.
 
 ## Production checks
@@ -106,7 +108,7 @@ Set `APP_URL` to the exact site origin (for example, `https://shop.example.com`)
 | SUPABASE_DB_URL / DATABASE_URL | Optional server-only overrides, in priority order. |
 | NEXT_PUBLIC_SUPABASE_URL | HTTPS project URL for public API calls. |
 | NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Publishable key for the same project. |
-| SUPABASE_CA_CERT | Optional PEM root certificate for database TLS. |
+| SUPABASE_CA_CERT | Optional PEM trust override for database TLS. Leave blank to use the built-in Supabase production root plus Node’s default roots on Supabase hosts. |
 | APP_URL | Canonical HTTPS origin without a trailing slash for AuthKit, invitation links and Stripe redirects. |
 | WORKOS_CLIENT_ID, WORKOS_API_KEY | AuthKit environment credentials. |
 | WORKOS_COOKIE_PASSWORD | Server-only random secret of at least 32 characters for sealing sessions. |
