@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --test smoke.mjs",
+    "test": "node --test smoke.mjs tests/supabase.mjs",
     "assets": "tailwindcss -i theme.css -o public/site.css --minify && cp node_modules/@lottiefiles/lottie-player/dist/lottie-player.js public/player.js",
     "dev": "npm run assets && next dev --webpack",
     "build": "npm run assets && next build --webpack",
-    "start": "next start"
+    "start": "next start",
+    "check:supabase": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs"
   },
   "license": "SEE-LICENSE-IN-LICENSE.md",
   "dependencies": {
@@ -16,6 +17,8 @@
     "@lottiefiles/lottie-player": "^2.0.12",
     "@napi-rs/canvas": "^1.2.1",
     "@openuidev/react-ui": "^0.20.6",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.1",
     "@tailwindcss/cli": "^4.3.5",
     "@workos-inc/node": "^12.6.0",
     "cookie": "^2.0.2",

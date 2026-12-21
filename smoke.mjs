@@ -87,6 +87,7 @@ test("Vercel sign-in reports only invalid settings and never outputs values", as
         WORKOS_API_KEY: key,
         SUPABASE_DB_URL: "",
         DATABASE_URL: "",
+        POSTGRES_URL: "",
       },
     },
   );
@@ -147,6 +148,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         VERCEL: "",
         RESEND_API_KEY: "",
         DATABASE_URL: "",
+        POSTGRES_URL: "",
         SUPABASE_DB_URL: "",
         WORKOS_API_KEY: "sk_test_" + randomUUID(),
         WORKOS_CLIENT_ID: "client_fixture",
@@ -1142,6 +1144,7 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
         APP_URL: base,
         SUPABASE_DB_URL: "",
         DATABASE_URL: "",
+        POSTGRES_URL: "",
         SQLITE_FILE: file,
         PAWAPAY_TOKEN: "fixture",
         PAWAPAY_LIVE: "0",
