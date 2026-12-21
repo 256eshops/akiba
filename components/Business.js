@@ -31,7 +31,7 @@ export default function Business({
           statement.
         </p>
         {!user ? (
-          <a href="/login">Log in to see purchases</a>
+          <a href="/login?next=/charge">Log in to see purchases</a>
         ) : (
           rows.map((r) => (
             <p key={r.id}>
@@ -309,7 +309,7 @@ export default function Business({
         <h1>Widgets</h1>
         <p>Copy a buy button for your website.</p>
         {!user ? (
-          <a href="/login">Log in to view your products</a>
+          <a href="/login?next=/widgets">Log in to view your products</a>
         ) : (
           rows
             .filter((p) => p.published)

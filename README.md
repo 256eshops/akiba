@@ -53,7 +53,7 @@ Open the site on port 3000. The default database is `akiba.sqlite`. To use a dif
 
 After configuring WorkOS below, create a seller account, create a product and save it as a draft. Open the editor to attach a file up to 2 MiB, add any versions on separate lines and publish it. Visit the product from another browser, add it to the cart and check out. Guest purchases stay in the browser for 30 days. Sign up or log in with the same email on that device to claim them. Memberships require an account.
 
-Free purchases work without payment credentials. Use `DEMO_CHECKOUT=1 SQLITE_FILE=demo.sqlite npm run dev` to simulate paid orders using disposable local data. Simulation is disabled on Vercel and with either PostgreSQL URL configured. After editing utility classes, run `npm run assets` to regenerate the stylesheet.
+Free purchases work without payment credentials. Use `DEMO_CHECKOUT=1 SQLITE_FILE=demo.sqlite npm run dev` to simulate paid orders using disposable local data. Simulation is disabled on Vercel and with any PostgreSQL URL configured. After editing utility classes, run `npm run assets` to regenerate the stylesheet.
 
 ## WorkOS AuthKit
 
@@ -72,13 +72,15 @@ AuthKit handles sign-in, registration and password recovery. Account routes requ
 
 On an existing Akiba SQLite database, the first matching verified WorkOS email links an unlinked member and preserves the local ID. Later sign-ins use the WorkOS user ID. Old password hashes, passkeys and session records are ignored. Back up existing data before upgrading. Existing local credentials do not transfer to WorkOS.
 
-## Connect Supabase when ready
+## Connect Supabase
 
 1. Create a Supabase project for this environment. Run the [initial migration](supabase/migrations/20260601000000_akiba.sql), the [wallet and vault migration](supabase/migrations/20260602000000_vault.sql) and the [events migration](supabase/migrations/20260603000000_events.sql) in that order in its SQL Editor. Skip migrations already applied. This creates a private `akiba` schema. Keep it out of the Data API's exposed schemas. The app uses PostgreSQL directly and WorkOS handles identity.
-2. In **Connect**, copy the **Transaction pooler** PostgreSQL URI (port 6543). Substitute the URL-encoded database password. Set `SUPABASE_DB_URL` in the server environment. The app uses verified TLS. If needed, set `SUPABASE_CA_CERT` to the database root certificate in PEM format. The database role needs schema usage and table read/write privileges.
-3. Restart locally or redeploy on Vercel. Sign in and create a draft, then verify the member and product rows in the `akiba` schema. Leave all database and WorkOS secrets out of browser code. Supabase client keys are unnecessary.
+2. In Vercel, connect the Supabase resource to the matching AKIBA environment. The integration sets `POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Keep previews and tests off the live database. If connecting manually, copy **Connect → Transaction pooler** (port 6543), replace the password placeholder with the URL-encoded password and set `SUPABASE_DB_URL` on the server.
+3. For a local connection check, set the same public variables and a private URI in an untracked `.env.local` and run `npm run check:supabase`. It checks the public API key, TLS connection, schema privacy and read access without returning customer records. Redeploy after changing Vercel variables. Verify sign-in and a draft product in a test environment.
 
-Local development uses SQLite when both database URLs are empty. `DATABASE_URL` is a fallback for the same PostgreSQL schema. Switching databases starts with the data in the selected database. This migration does not copy SQLite, earlier public-schema PostgreSQL, or Rails data. Vercel requires a configured database for sign-in and commerce.
+AKIBA checks `SUPABASE_DB_URL`, then `DATABASE_URL`, then `POSTGRES_URL`. Remove stale overrides when using the Vercel integration. The role needs schema usage and table read/write privileges. TLS verification stays enabled. Local runs with no database URL use SQLite. Vercel requires PostgreSQL for sign-in and commerce. Setting the two public variables alone does not enable database access or copy existing data.
+
+For public Supabase API calls, import `createClient` from `utils/supabase/client.mjs` in the browser or `utils/supabase/server.mjs` in a Pages Router API route or `getServerSideProps`. These helpers do not store sessions. WorkOS handles sign-in and refresh. Keep member, wallet, product and ticket operations on the server through `lib/db.js`. Never place a PostgreSQL URI or secret key in a public variable.
 
 ## Production checks
 
@@ -100,7 +102,10 @@ Set `APP_URL` to the exact site origin (for example, `https://shop.example.com`)
 
 | Variable | Purpose |
 | --- | --- |
-| SUPABASE_DB_URL | Supabase PostgreSQL transaction pooler URI. Apply all three migrations before first use. |
+| POSTGRES_URL | Server-only pooled PostgreSQL connection from the Supabase integration. |
+| SUPABASE_DB_URL / DATABASE_URL | Optional server-only overrides, in priority order. |
+| NEXT_PUBLIC_SUPABASE_URL | HTTPS project URL for public API calls. |
+| NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Publishable key for the same project. |
 | SUPABASE_CA_CERT | Optional PEM root certificate for database TLS. |
 | APP_URL | Canonical HTTPS origin without a trailing slash for AuthKit, invitation links and Stripe redirects. |
 | WORKOS_CLIENT_ID, WORKOS_API_KEY | AuthKit environment credentials. |

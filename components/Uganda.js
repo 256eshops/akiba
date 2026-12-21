@@ -883,6 +883,34 @@ function Purchase({ order: o }) {
 export default function Uganda(props) {
   const { view, wallet, rows, user } = props;
   if (view === "review") return <Review {...props} />;
+  if (view === "create" && !wallet && props.mode === "disabled")
+    return (
+      <section className="ug-page ug-stack">
+        <h1>What would you like to create?</h1>
+        <p>
+          Mobile Money is unavailable. You can still publish for free without a
+          wallet.
+        </p>
+        <div className="ug-card ug-stack">
+          <BookOpen aria-hidden="true" />
+          <h2>Digital product</h2>
+          <p>
+            Share a download, e-book or course. Leave the price at zero for free
+            access.
+          </p>
+          <a className="ug-link" href="/products/new">
+            Create a product →
+          </a>
+        </div>
+        <div className="ug-card ug-stack">
+          <h2>Event</h2>
+          <p>Offer free admission and check guests in with QR tickets.</p>
+          <a className="ug-link" href="/events/new">
+            Create an event →
+          </a>
+        </div>
+      </section>
+    );
   return (
     <section className="ug-page ug-stack">
       <div className="ug-row">

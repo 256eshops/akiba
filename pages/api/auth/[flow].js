@@ -1,3 +1,5 @@
+import { storeReturnPath } from "../../../lib/return-path.mjs";
+import { databaseUrl } from "../../../lib/database-config.mjs";
 import { randomUUID } from "node:crypto";
 import { digest, query } from "../../../lib/db";
 import { startSession } from "../../../lib/sessions";
@@ -14,7 +16,7 @@ function destination({ next, product }) {
     typeof product === "string" && /^[a-f0-9-]{36}$/.test(product)
       ? product
       : "";
-  if (["/wallet", "/vault", "/create"].includes(next)) return next;
+  if (storeReturnPath(next)) return next;
   if (
     typeof next === "string" &&
     /^\/events(?:\/(?:new|manage|tickets(?:\/[a-f0-9-]{36})?|[a-f0-9-]{36}(?:\/(?:edit|manage|door))?))?$/.test(
@@ -34,12 +36,10 @@ export default async function handler(req, res) {
   if (!["login", "signup", "callback"].includes(flow))
     return res.status(404).end();
   const issues = authIssues();
-  if (
-    process.env.VERCEL &&
-    !process.env.SUPABASE_DB_URL?.trim() &&
-    !process.env.DATABASE_URL?.trim()
-  )
-    issues.push("SUPABASE_DB_URL is missing.");
+  if (process.env.VERCEL && !databaseUrl())
+    issues.push(
+      "SUPABASE_DB_URL is missing. Alternatively, connect Supabase via POSTGRES_URL or set DATABASE_URL.",
+    );
   if (issues.length) {
     // Only fixed validation messages are safe to show or log here.
     console.error("Sign-in configuration", issues);
