@@ -1,3 +1,4 @@
+import { useCategories } from "./CategoryContext";
 import { useEffect, useState, useRef } from "react";
 import { Button } from "@openuidev/react-ui/Button";
 import { Input } from "@openuidev/react-ui/Input";
@@ -27,11 +28,12 @@ import {
   Play,
   Pause,
 } from "lucide-react";
-import { sections, sectionFor, examples, ugx } from "../lib/market";
+import { storeKeys, examples, ugx } from "../lib/market";
 import { Preview, MobileBuy } from "./Uganda";
 import { sharePath } from "../lib/uganda";
 import { money } from "../lib/price";
-import taxonomy from "../data/taxonomy.json";
+import { categoryMedia } from "../lib/categories";
+import { Browse, Filters, Hidden } from "./Discovery";
 import { Form } from "./Shared";
 
 const icons = [GraduationCap, Sprout, BookOpen, Headphones, Camera, House];
@@ -52,7 +54,7 @@ export function Brand() {
   );
 }
 
-export function Header({ user, view }) {
+export function Header({ user, view, reviewer }) {
   const [count, setCount] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const menu = useRef(null);
@@ -120,6 +122,9 @@ export function Header({ user, view }) {
                 <div className="ak-menu">
                   {user ? (
                     <>
+                      {reviewer && (
+                        <a href="/admin/categories">Manage categories</a>
+                      )}
                       <a href="/dashboard">Creator dashboard</a>
                       <a href="/wallet">Mobile Money wallet</a>
                       <a href="/profile">My profile</a>
@@ -153,7 +158,7 @@ export function Header({ user, view }) {
           <span>
             <Plus size={23} />
           </span>
-          Create
+          {user ? "Create" : "Start selling"}
         </a>
         {nav.slice(2, 4)}
       </nav>
@@ -161,7 +166,7 @@ export function Header({ user, view }) {
   );
 }
 
-function SearchBar({ search = "", category, sort }) {
+function SearchBar({ search = "", category, sort, filters }) {
   return (
     <form action="/discover" role="search" className="ak-search">
       <Search size={21} />
@@ -173,8 +178,7 @@ function SearchBar({ search = "", category, sort }) {
         defaultValue={search}
         placeholder="Search products, creators, courses…"
       />
-      {category && <input type="hidden" name="category" value={category} />}
-      {sort && <input type="hidden" name="sort" value={sort} />}
+      <Hidden values={{ category, sort, ...filters }} />
       <Button size="large" type="submit" aria-label="Search">
         <span>Search</span>
         <ArrowRight size={19} />
@@ -184,6 +188,7 @@ function SearchBar({ search = "", category, sort }) {
 }
 
 function CategoryTiles() {
+  const { rows, styleFor } = useCategories();
   return (
     <section className="ak-section">
       <div className="ak-heading">
@@ -193,33 +198,38 @@ function CategoryTiles() {
         </a>
       </div>
       <div className="ak-categories">
-        {[sections[0], sections[5], ...sections.slice(1, 5)].map(
-          ({ key, title, sub }) => {
-            const Icon = icons[sections.findIndex((s) => s.key === key)];
+        {rows
+          .filter((r) => r.featured)
+          .map(({ path, name, subtitle, icon, image }) => {
+            const section = styleFor(path);
+            const Icon = icons[storeKeys.indexOf(section)] || BookOpen;
             return (
               <a
-                className={"ak-tile " + key}
-                href={"/discover?category=" + key}
-                key={key}
+                className={"ak-tile " + (section || "scholar")}
+                href={"/discover?category=" + encodeURIComponent(path)}
+                key={path}
               >
                 <span>
-                  <Icon size={29} strokeWidth={1.9} />
+                  {icon || image ? (
+                    <img src={categoryMedia(icon || image)} alt="" />
+                  ) : (
+                    <Icon size={29} strokeWidth={1.9} />
+                  )}
                 </span>
                 <div>
-                  <strong>{title}</strong>
-                  <small>{sub}</small>
+                  <strong>{name}</strong>
+                  {subtitle && <small>{subtitle}</small>}
                 </div>
               </a>
             );
-          },
-        )}
+          })}
       </div>
     </section>
   );
 }
 
 export function Cover({ item }) {
-  const section = sectionFor(item.category);
+  const section = useCategories().styleFor(item.category);
   if (item.sample)
     return (
       <div
@@ -244,9 +254,9 @@ export function Cover({ item }) {
         src={item.cover}
       />
     );
-  const Icon = icons[sections.indexOf(section)] || BookOpen;
+  const Icon = icons[storeKeys.indexOf(section)] || BookOpen;
   return (
-    <div className={"ak-art ak-blank " + (section?.key || "shamba")}>
+    <div className={"ak-art ak-blank " + (section || "shamba")}>
       <Icon size={76} strokeWidth={1.35} />
     </div>
   );
@@ -286,7 +296,8 @@ function Save({ item, selected, toggle }) {
   );
 }
 function CatalogCard({ item, selected, toggle }) {
-  const section = sectionFor(item.category);
+  const { categoryName } = useCategories();
+  const section = useCategories().styleFor(item.category);
   return (
     <article className="ak-card">
       <a
@@ -307,10 +318,8 @@ function CatalogCard({ item, selected, toggle }) {
           )}
         </div>
         <div className="ak-card-content">
-          <span className={"ak-tag " + (section?.key || "shamba")}>
-            {section?.title ||
-              item.category?.split("/")[0].replaceAll("-", " ") ||
-              item.kind}
+          <span className={"ak-tag " + (section || "shamba")}>
+            {categoryName(item.category) || item.kind}
           </span>
           <h3>{item.title}</h3>
           <p>{item.creator || "AKIBA creator"}</p>
@@ -329,51 +338,32 @@ function CatalogCard({ item, selected, toggle }) {
   );
 }
 
-function Explore({ search, category, sort, showCategories, list, setList }) {
-  const selected = sections.find((s) => s.key === category);
-  const link = (key) =>
-    "/discover?" + new URLSearchParams({ category: key, query: search, sort });
+function Explore({
+  search,
+  category,
+  sort,
+  filters,
+  showCategories,
+  list,
+  setList,
+  rows,
+}) {
+  const { categoryName } = useCategories();
+  const current = { query: search, category, sort, filters };
   return (
     <>
       <div className="ak-explore">
         <h1>Explore</h1>
-        <SearchBar {...{ search, category, sort }} />
+        <SearchBar {...{ search, category, sort, filters }} />
       </div>
-      <div className="ak-filters">
-        {[{ key: "", title: "All" }, ...sections].map((s) => (
-          <a
-            aria-current={s.key === category ? "page" : undefined}
-            key={s.key}
-            href={link(s.key)}
-          >
-            {s.title}
-          </a>
-        ))}
-        <a
-          href={link(category) + (showCategories ? "" : "&categories=all")}
-          aria-expanded={showCategories}
-        >
-          More <ChevronDown size={15} />
-        </a>
-      </div>
-      {showCategories && (
-        <div className="ak-filters ak-more">
-          {taxonomy
-            .filter((t) => !t.includes("/"))
-            .map((t) => (
-              <a key={t} href={link(t)}>
-                {t.replaceAll("-", " ")}
-              </a>
-            ))}
-        </div>
-      )}
+      <Browse {...current} showCategories={showCategories} />
+      <Filters {...current} />
       <div className="ak-heading ak-results">
         <h2>
           {search
             ? "Results for “" + search + "”"
-            : selected?.title ||
-              category.replaceAll("-", " ") ||
-              "All products"}
+            : categoryName(category) || "All products"}{" "}
+          <small>({rows.length})</small>
         </h2>
         <div>
           <select
@@ -387,6 +377,7 @@ function Explore({ search, category, sort, showCategories, list, setList }) {
           >
             <option value="recent">Newest</option>
             <option value="price">Lowest price</option>
+            <option value="highest">Highest price</option>
           </select>
           <button
             aria-label={list ? "Grid view" : "List view"}
@@ -396,6 +387,9 @@ function Explore({ search, category, sort, showCategories, list, setList }) {
           </button>
         </div>
       </div>
+      {sort !== "recent" && !filters.currency && (
+        <p className="ak-caption">Prices are sorted within each currency.</p>
+      )}
     </>
   );
 }
@@ -613,7 +607,7 @@ function Detail({
   code,
   referrer,
 }) {
-  const category = sectionFor(item.category);
+  const { categoryName } = useCategories();
   const options =
     item.options ||
     item.variants
@@ -634,7 +628,7 @@ function Detail({
           <ArrowLeft />
           Explore
         </a>
-        <strong>AKIBA {category?.title || "Market"}</strong>
+        <strong>AKIBA {categoryName(item.category) || "Market"}</strong>
         <a href="/discover#search" aria-label="Search">
           <Search />
         </a>

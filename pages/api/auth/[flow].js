@@ -57,9 +57,26 @@ export default async function handler(req, res) {
   }
   const kit = authKit();
   if (flow !== "callback") {
+    // Begin on the same host that will receive the host-only PKCE cookie.
+    const origin = authOrigin();
+    if (
+      process.env.VERCEL_ENV === "production" &&
+      origin === "https://akiba.agents256.com" &&
+      !["akiba.agents256.com", "akiba.agents256.com:443"].includes(
+        req.headers.host?.toLowerCase(),
+      )
+    ) {
+      const params = new URLSearchParams();
+      for (const key of ["next", "product"])
+        if (typeof req.query[key] === "string") params.set(key, req.query[key]);
+      return res.redirect(
+        303,
+        origin + "/" + flow + (params.size ? "?" + params : ""),
+      );
+    }
     const pkce = await kit.getAuthorizationUrlWithPKCE({
       provider: "authkit",
-      redirectUri: authOrigin() + "/api/auth/callback",
+      redirectUri: origin + "/api/auth/callback",
       screenHint: flow === "signup" ? "sign-up" : "sign-in",
     });
     const token = randomUUID();

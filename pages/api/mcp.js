@@ -62,7 +62,7 @@ export default async function handler(req, res) {
   } else {
     await initialize();
     const products = await query(
-      "SELECT id,title,price,(SELECT slug FROM ak_listings WHERE product=products.id) AS slug FROM products WHERE published=1 AND lower(title || ' ' || description) LIKE lower($1) ORDER BY created DESC LIMIT 25",
+      "SELECT id,title,price,(SELECT slug FROM ak_listings WHERE product=products.id) AS slug FROM products WHERE published=1 AND NOT EXISTS (SELECT 1 FROM details d WHERE d.product=products.id AND nullif(d.category,'') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM active_categories a WHERE a.path=d.category)) AND lower(title || ' ' || description) LIKE lower($1) ORDER BY created DESC LIMIT 25",
       "%" + arg + "%",
     );
     data = products.map((p) => ({

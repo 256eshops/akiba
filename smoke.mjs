@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createHmac, randomUUID } from "node:crypto";
-import { appOrigin, shareOrigin } from "./lib/app-origin.mjs";
+import { appOrigin, authOrigin, shareOrigin } from "./lib/app-origin.mjs";
 
 const vercel = {
   VERCEL: "1",
@@ -19,6 +19,23 @@ const vercel = {
   VERCEL_PROJECT_PRODUCTION_URL: "shop.vercel.app",
   VERCEL_URL: "shop-preview.vercel.app",
 };
+
+test("WorkOS uses the registered AKIBA domain only for the production alias", () => {
+  const env = { ...vercel, APP_URL: "https://akibaug.vercel.app" };
+  assert.equal(authOrigin(env), "https://akiba.agents256.com");
+  assert.equal(authOrigin({ ...env, VERCEL_ENV: "preview" }), env.APP_URL);
+  assert.equal(
+    authOrigin({ ...env, APP_URL: "https://shop.example.org" }),
+    "https://shop.example.org",
+  );
+  assert.equal(
+    authOrigin({
+      ...vercel,
+      VERCEL_PROJECT_PRODUCTION_URL: "akibaug.vercel.app",
+    }),
+    "https://akiba.agents256.com",
+  );
+});
 
 test("Production and preview use their respective Vercel domains", () => {
   assert.equal(appOrigin(vercel), "https://shop.vercel.app");
@@ -333,6 +350,19 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         );
       }
       assert.match(await get("/discover?query=Kintu"), /Nansana/);
+      assert.match(await get("/discover?category=scholar"), /Study Guides/);
+      assert.match(
+        await get(
+          "/discover?category=scholar%2Fstudy-guides&kind=ebook&currency=UGX",
+        ),
+        /class="ak-card"/,
+      );
+      assert.doesNotMatch(
+        await get("/discover?category=scholar&currency=USD"),
+        /class="ak-card"/,
+      );
+      const sorted = await get("/discover?sort=highest&currency=UGX");
+      assert.ok(sorted.indexOf("Nansana") < sorted.indexOf("Drum Kit"));
       assert.match(await get("/preview/nansana"), /UGX 250,000/);
       assert.match(await get("/preview/afro-fusion"), /afro-fusion.mp3/);
       assert.equal((await fetch(base + "/preview/unknown")).status, 404);
@@ -429,6 +459,25 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         await post(action, {}, "", 410);
     },
   );
+  await t.test(
+    "Start selling resumes at Create and opens the product editor",
+    async () => {
+      const home = await get("/");
+      assert.match(home, /href="\/signup\?next=\/create"/);
+      const callback = await begin("signup", { ...account(), next: "/create" });
+      const response = await callback();
+      assert.equal(response.headers.get("location"), "/create");
+      const cookie = response.headers
+        .getSetCookie()
+        .find((c) => c.startsWith("session="))
+        .split(";")[0];
+      assert.match(await get("/create", cookie), /href="\/products\/new"/);
+      const edit = await get("/products/new", cookie);
+      assert.match(edit, /Listing assistant/);
+      assert.match(edit, /value="3d"/);
+    },
+  );
+
   async function checkReturn(path, credentials) {
     const redirect = await fetch(base + path, { redirect: "manual" });
     assert.equal(redirect.status, 307, path);
@@ -558,6 +607,175 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s)[1],
     ).props.pageProps;
   const getProps = async (path, cookie) => props(await get(path, cookie));
+  await t.test(
+    "Every category level is browsable and price bounds use the selected currency",
+    async () => {
+      const taxonomy = JSON.parse(readFileSync("data/taxonomy.json", "utf8"));
+      const directory = await get("/discover?categories=all");
+      for (const root of taxonomy.filter((t) => !t.includes("/")))
+        assert.ok(directory.includes("category=" + root + '"'), root);
+      const path = "3d/3d-assets/accessories/bags";
+      const update = (category) =>
+        post("save", { ...product, id, category, published: "on" }, owner);
+      await update(path);
+      try {
+        for (const category of [
+          "3d",
+          "3d/3d-assets",
+          "3d/3d-assets/accessories",
+          path,
+          "build",
+        ]) {
+          const result = await getProps(
+            "/discover?category=" +
+              encodeURIComponent(category) +
+              "&query=portrait&price=paid&kind=digital&currency=USD&min=12.50&max=12.50",
+          );
+          assert.deepEqual(
+            result.rows.map((row) => row.id),
+            [id],
+          );
+        }
+        for (const filter of [
+          "currency=USD&max=12.49",
+          "currency=USD&min=12.51",
+          "currency=UGX",
+          "price=free",
+          "kind=ebook",
+          "language=Luganda",
+          "verified=1",
+          "category=3d%2F3d-assets%2Faccessories%2Fbelts",
+          "category=%25",
+          "query=%25",
+        ]) {
+          assert.equal(
+            (await getProps("/discover?" + filter)).rows.length,
+            0,
+            filter,
+          );
+        }
+        assert.match(
+          await get("/products/" + id + "/edit", owner),
+          /value="3d\/3d-assets\/accessories\/bags"/,
+        );
+        await post(
+          "save",
+          { ...product, id, category: "build/nonexistent" },
+          owner,
+          400,
+        );
+      } finally {
+        await update(product.category);
+      }
+    },
+  );
+  await t.test(
+    "Admins manage database categories and hidden branches without changing orders",
+    async () => {
+      const admin = await signIn("signup", { email: "review@example.org" });
+      const dash = "/admin/categories";
+      await checkReturn(dash, account());
+      assert.equal(
+        (await fetch(base + dash, { headers: { cookie: owner } })).status,
+        404,
+      );
+      const api = async (body, expected = 200, cookie = admin) => {
+        const res = await fetch(base + "/api/v1/categories", {
+          method: "POST",
+          headers: { cookie, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        assert.equal(res.status, expected, data.error || body.action);
+        return data;
+      };
+      const catalog = async () =>
+        JSON.parse(await get("/api/v2/categories", owner)).categories;
+      const initial = await catalog();
+      assert.equal(initial.length, 402);
+      const allPaths = new Set(initial.map((row) => row.path));
+      assert.ok(allPaths.has("education/secondary/a-level"));
+      for (const path of JSON.parse(readFileSync("data/taxonomy.json", "utf8")))
+        assert.ok(allPaths.has(path), path);
+      const create = {
+        action: "create",
+        name: "Craft workshops",
+        position: 1,
+        featured: true,
+        active: true,
+      };
+      await api(create, 403, owner);
+      await api(create, 403, "");
+      await api({ ...create, icon: "bad" }, 400);
+      const png = (
+        await sharp({
+          create: { width: 30, height: 30, channels: 3, background: "green" },
+        })
+          .png()
+          .toBuffer()
+      ).toString("base64");
+      const { path } = await api({ ...create, icon: png, image: png });
+      await api(create, 409);
+      const child = (
+        await api({ ...create, parent: path, featured: false, name: "Weaving" })
+      ).path;
+      const remove = (path, version = 1, status = 200) =>
+        api({ action: "delete", path, version }, status);
+      await remove(path, 1, 409);
+      const home = await getProps("/");
+      assert.equal(home.categoryRows[0].path, path);
+      const icon = "/api/category-image?id=" + home.categoryRows[0].icon;
+      assert.equal(
+        (await fetch(base + icon)).headers.get("content-type"),
+        "image/webp",
+      );
+      assert.equal(
+        (await fetch(base + "/" + child, { redirect: "manual" })).status,
+        307,
+      );
+      assert.match(await get("/products/new", owner), /Craft workshops/);
+      const move = (from, to, status = 200) =>
+        api({ action: "move", from, to, product: id }, status);
+      await move(product.category, child);
+      await move(product.category, child, 409);
+      await remove(child, 1, 409);
+      assert.equal(
+        (await getProps("/discover?category=" + path)).rows[0].id,
+        id,
+      );
+      const dashboard = await getProps(dash + "?path=" + path, admin);
+      assert.equal(dashboard.products.find((p) => p.id === id).category, child);
+      assert.equal(dashboard.selected.name, create.name);
+      const update = {
+        ...create,
+        action: "update",
+        path,
+        version: 1,
+        name: "Craft classes",
+        active: false,
+      };
+      await api(update);
+      await api(update, 409);
+      assert.ok(!(await catalog()).some((row) => row.path.startsWith(path)));
+      assert.equal((await fetch(base + icon)).status, 404);
+      assert.equal(
+        (await getProps("/discover?category=" + child)).rows.length,
+        0,
+      );
+      await post("save", { ...product, id, category: child }, owner, 400);
+      assert.ok((await getProps("/l/" + id)).rows.length);
+      await api({ ...update, version: 2, active: true });
+      assert.ok(
+        (await catalog()).some(
+          (r) => r.path === path && r.name === update.name,
+        ),
+      );
+      await move(child, product.category);
+      await remove(child);
+      await remove(path, 3);
+      assert.equal((await catalog()).length, 402);
+    },
+  );
   await t.test(
     "Original routes, redirects and signed-in navigation",
     async () => {
@@ -983,7 +1201,9 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
             installments: true,
           })
         ).json();
-      const scholar = await listing("scholar", [{ asset, price: 15000 }]);
+      const scholar = await listing("scholar/study-guides", [
+        { asset, price: 15000 },
+      ]);
       const page = await fetch(base + scholar.path);
       assert.equal(page.status, 200);
       const guest = page.headers.get("set-cookie").split(";")[0];
@@ -1049,12 +1269,23 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       );
       const archive = Buffer.from("504b03040a000000", "hex");
       const premium = await upload(archive, "zip");
-      const plan = await listing("build", [
+      const plan = await listing("build/house-plans", [
         { asset, price: 80000 },
         { asset, price: 250000 },
         { asset: premium, price: 650000 },
       ]);
       await get(plan.path);
+      const filtered = await getProps(
+        "/discover?language=Luganda&currency=UGX&min=15000&max=80000&sort=highest",
+      );
+      assert.deepEqual(
+        filtered.rows.map((r) => r.id),
+        [plan.id, scholar.id],
+      );
+      assert.equal(
+        (await getProps("/discover?category=build&currency=UGX")).rows[0].id,
+        plan.id,
+      );
       const basic = await checkout({
         ...data,
         product: plan.id,
@@ -1116,6 +1347,21 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         403,
       );
       const reviewer = await signIn("signup", { email: "review@example.org" });
+      await api(
+        "categories",
+        {
+          action: "move",
+          product: plan.id,
+          from: "build/house-plans",
+          to: "books/fiction",
+        },
+        reviewer,
+      );
+      const reclassified = (await getProps(plan.path)).rows[0];
+      assert.equal(reclassified.category, "books/fiction");
+      assert.equal(reclassified.store_key, "build");
+      await api("file?id=" + basic, null, guest, 403);
+      await api("file?id=" + basic + "&page=2", null, guest);
       await api(
         "review",
         { action: "verify", subject: "kintu", reason: "Fixture verification" },
@@ -1259,7 +1505,7 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
  INSERT INTO products VALUES('product','creator','Guide','Example',12000,'',1,0);
  INSERT INTO details VALUES('product','digital','scholar','','');
  INSERT INTO ak_assets VALUES('asset','creator','guide.pdf','pdf',1000,1,3,0);
- INSERT INTO ak_listings VALUES('product','guide','English',NULL,'asset',0,'');
+ INSERT INTO ak_listings VALUES('product','guide','English',NULL,'asset',0,'','scholar');
  INSERT INTO ak_tiers VALUES('product','Full access','Guide',12000,'asset');
  `);
   const post = (path, payload, signed = false) => {

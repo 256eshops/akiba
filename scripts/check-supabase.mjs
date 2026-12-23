@@ -24,7 +24,7 @@ async function check() {
     await db.connect();
     // Check read permissions for each migration without retrieving user rows.
     await db.query(
-      "SELECT 1 FROM akiba.members, akiba.ak_wallets, akiba.ak_events LIMIT 0",
+      "SELECT akiba.ak_listings.store_key FROM akiba.members, akiba.ak_wallets, akiba.ak_events, akiba.active_categories, akiba.ak_listings LIMIT 0",
     );
     const {
       rows: [permissions],
@@ -41,7 +41,7 @@ async function check() {
   }
   if (exposed) throw Error("Unexpected access to the private akiba schema.");
   console.log(
-    "Verified TLS, private schema access and all three migration groups.",
+    "Verified TLS, private schema access and all five migration groups.",
   );
 }
 
