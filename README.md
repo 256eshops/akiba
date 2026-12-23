@@ -8,6 +8,14 @@ Open [Events](/events) to browse or publish an event. Signed-in buyers can reser
 
 Before deployment, apply [the events migration](supabase/migrations/20260603000000_events.sql) after the two existing migrations. Configure an authenticated one-minute worker for payment recovery. See [the ticketing operations guide](EVENTS.md) for setup, payout timing, testing and launch checks.
 
+## Explore and start selling
+
+[Browse all categories](/discover?categories=all) searches the original 365 category paths alongside six local stores and their subcategories. A parent includes its descendants. Use Filters to narrow by product type, language, seller verification, price and currency. A range uses UGX unless USD is selected. Price ordering groups results by currency. Language and verification apply to listings with that information.
+
+Start selling takes new accounts through WorkOS to [Create](/create). For AKIBA production, register `https://akiba.agents256.com/api/auth/callback` and set `APP_URL=https://akiba.agents256.com`. If Vercel supplies the older `akibaug.vercel.app` production alias, sign-in starts on the custom domain before setting its cookie. Other deployments use their configured origin.
+
+The optional listing assistant ranks categories using product details and optional reference notes on the device. Sellers can select up to three PDF, DOCX, TXT or Markdown files (5 MB per file). They can edit the extracted text before drafting. The assistant reads up to five pages per PDF and 6,000 characters in total. These references are separate from buyer downloads and are never submitted with the form. Check drafts for private information before applying them. When an English browser language model is already available, it can draft a description from the title, description, audience and included items. Other browsers assemble the supplied notes into editable text. No cloud key or model download is required. Sellers review and apply suggestions before saving. The assistant does not automatically read buyer files, paid content or wallet details.
+
 ## Marketplace previews
 
 With an empty catalog, the marketplace shows six illustrative listings for Scholar, Shamba, Books, Beats, Shots and Build. Open [the house plan](/preview/nansana) to compare packages or [the drum kit](/preview/afro-fusion) to play a 16-second demo. Sample prices are in UGX. The preview dialog never initiates payment and sample bookmarks stay in the current browser.

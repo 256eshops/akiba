@@ -1,3 +1,5 @@
+import { Categories, ListingAssistant } from "./ListingTools";
+import { storeKey } from "../lib/categories";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@openuidev/react-ui/Button";
 import {
@@ -355,7 +357,8 @@ async function upload(file, setProgress, voice = false) {
   return id;
 }
 function Publish({ origin, stores }) {
-  const [category, setCategory] = useState(stores[0]),
+  const [path, setPath] = useState(stores[0]),
+    category = storeKey(path),
     [progress, setProgress] = useState(""),
     [done, setDone] = useState(null);
   const build = category === "build",
@@ -367,7 +370,7 @@ function Publish({ origin, stores }) {
     run(async () => {
       try {
         const body = {
-          category,
+          category: data.get("category"),
           options: [],
           installments: data.has("installments"),
         };
@@ -406,10 +409,7 @@ function Publish({ origin, stores }) {
         <div className="ug-fields">
           <label>
             Store
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
+            <select value={category} onChange={(e) => setPath(e.target.value)}>
               {stores.map((k) => (
                 <option value={k} key={k}>
                   {sections.find((s) => s.key === k)?.title}
@@ -426,6 +426,7 @@ function Publish({ origin, stores }) {
             </select>
           </label>
         </div>
+        <Categories value={path} onChange={setPath} store={category} />
         <label>
           Product title
           <input
@@ -449,6 +450,11 @@ function Publish({ origin, stores }) {
             placeholder="What will the buyer receive?"
           />
         </label>
+        <ListingAssistant
+          key={category}
+          store={category}
+          onCategory={setPath}
+        />
         <label>
           Cover image URL (optional)
           <input type="url" name="cover" placeholder="https://" />
@@ -534,7 +540,7 @@ export function Preview({ item, mobile }) {
   const [page, select] = useState(1),
     url = "/api/v1/preview?id=" + item.id;
   const count =
-    item.category === "build"
+    storeKey(item.category) === "build"
       ? 1
       : mobile.kind === "pdf"
         ? Math.min(3, mobile.pages)
@@ -569,7 +575,7 @@ export function Preview({ item, mobile }) {
               src={url + "&page=" + page}
               loading="lazy"
             />
-            {(page === count || item.category === "build") && (
+            {(page === count || storeKey(item.category) === "build") && (
               <span>
                 <LockKeyhole size={22} /> Locked
               </span>

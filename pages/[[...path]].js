@@ -3,12 +3,12 @@ import { ArrowRight, Search } from "lucide-react";
 import { Header, Footer } from "../components/Marketplace";
 import { shareOrigin } from "../lib/app-origin.mjs";
 import { guides, pages } from "../lib/guides";
-import taxonomy from "../data/taxonomy.json";
+import { validCategory } from "../lib/categories";
 import { member } from "../lib/db";
 
 export async function getServerSideProps({ params, req, res, query }) {
   const path = (params.path || []).join("/");
-  if (taxonomy.includes(path))
+  if (validCategory(path))
     return {
       redirect: {
         destination: "/discover?category=" + encodeURIComponent(path),

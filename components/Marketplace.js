@@ -31,7 +31,8 @@ import { sections, sectionFor, examples, ugx } from "../lib/market";
 import { Preview, MobileBuy } from "./Uganda";
 import { sharePath } from "../lib/uganda";
 import { money } from "../lib/price";
-import taxonomy from "../data/taxonomy.json";
+import { categoryName } from "../lib/categories";
+import { Browse, Filters, Hidden } from "./Discovery";
 import { Form } from "./Shared";
 
 const icons = [GraduationCap, Sprout, BookOpen, Headphones, Camera, House];
@@ -153,7 +154,7 @@ export function Header({ user, view }) {
           <span>
             <Plus size={23} />
           </span>
-          Create
+          {user ? "Create" : "Start selling"}
         </a>
         {nav.slice(2, 4)}
       </nav>
@@ -161,7 +162,7 @@ export function Header({ user, view }) {
   );
 }
 
-function SearchBar({ search = "", category, sort }) {
+function SearchBar({ search = "", category, sort, filters }) {
   return (
     <form action="/discover" role="search" className="ak-search">
       <Search size={21} />
@@ -173,8 +174,7 @@ function SearchBar({ search = "", category, sort }) {
         defaultValue={search}
         placeholder="Search products, creators, courses…"
       />
-      {category && <input type="hidden" name="category" value={category} />}
-      {sort && <input type="hidden" name="sort" value={sort} />}
+      <Hidden values={{ category, sort, ...filters }} />
       <Button size="large" type="submit" aria-label="Search">
         <span>Search</span>
         <ArrowRight size={19} />
@@ -308,9 +308,7 @@ function CatalogCard({ item, selected, toggle }) {
         </div>
         <div className="ak-card-content">
           <span className={"ak-tag " + (section?.key || "shamba")}>
-            {section?.title ||
-              item.category?.split("/")[0].replaceAll("-", " ") ||
-              item.kind}
+            {item.category ? categoryName(item.category) : item.kind}
           </span>
           <h3>{item.title}</h3>
           <p>{item.creator || "AKIBA creator"}</p>
@@ -329,51 +327,31 @@ function CatalogCard({ item, selected, toggle }) {
   );
 }
 
-function Explore({ search, category, sort, showCategories, list, setList }) {
-  const selected = sections.find((s) => s.key === category);
-  const link = (key) =>
-    "/discover?" + new URLSearchParams({ category: key, query: search, sort });
+function Explore({
+  search,
+  category,
+  sort,
+  filters,
+  showCategories,
+  list,
+  setList,
+  rows,
+}) {
+  const current = { query: search, category, sort, filters };
   return (
     <>
       <div className="ak-explore">
         <h1>Explore</h1>
-        <SearchBar {...{ search, category, sort }} />
+        <SearchBar {...{ search, category, sort, filters }} />
       </div>
-      <div className="ak-filters">
-        {[{ key: "", title: "All" }, ...sections].map((s) => (
-          <a
-            aria-current={s.key === category ? "page" : undefined}
-            key={s.key}
-            href={link(s.key)}
-          >
-            {s.title}
-          </a>
-        ))}
-        <a
-          href={link(category) + (showCategories ? "" : "&categories=all")}
-          aria-expanded={showCategories}
-        >
-          More <ChevronDown size={15} />
-        </a>
-      </div>
-      {showCategories && (
-        <div className="ak-filters ak-more">
-          {taxonomy
-            .filter((t) => !t.includes("/"))
-            .map((t) => (
-              <a key={t} href={link(t)}>
-                {t.replaceAll("-", " ")}
-              </a>
-            ))}
-        </div>
-      )}
+      <Browse {...current} showCategories={showCategories} />
+      <Filters {...current} />
       <div className="ak-heading ak-results">
         <h2>
           {search
             ? "Results for “" + search + "”"
-            : selected?.title ||
-              category.replaceAll("-", " ") ||
-              "All products"}
+            : categoryName(category) || "All products"}{" "}
+          <small>({rows.length})</small>
         </h2>
         <div>
           <select
@@ -387,6 +365,7 @@ function Explore({ search, category, sort, showCategories, list, setList }) {
           >
             <option value="recent">Newest</option>
             <option value="price">Lowest price</option>
+            <option value="highest">Highest price</option>
           </select>
           <button
             aria-label={list ? "Grid view" : "List view"}
@@ -396,6 +375,9 @@ function Explore({ search, category, sort, showCategories, list, setList }) {
           </button>
         </div>
       </div>
+      {sort !== "recent" && !filters.currency && (
+        <p className="ak-caption">Prices are sorted within each currency.</p>
+      )}
     </>
   );
 }

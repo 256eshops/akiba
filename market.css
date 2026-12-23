@@ -1825,3 +1825,250 @@ div.ak-blank {
     margin-top: 24px;
   }
 }
+
+/* Marketplace navigation, price filters and the seller's drafting tools */
+.ak-directory,
+.ak-refine form,
+.ak-assistant {
+  margin-block: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(14px, 2.4vw, 26px);
+  background: #fff;
+}
+.ak-directory label,
+.ak-refine form label,
+.ak-assistant label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--pine);
+}
+.ak-directory input,
+.ak-refine form :is(select, input:not([type="checkbox"])) {
+  border-radius: 10px;
+  border: 1px solid #cbd6cc;
+  padding: 10px;
+  background: #fffefa;
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+}
+.ak-directory input {
+  max-width: 460px;
+}
+.ak-paths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  margin-top: 12px;
+  gap: 7px;
+  max-height: 356px;
+  overflow-y: auto;
+  padding: 5px;
+}
+.ak-paths a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f4f7f1;
+  font-size: 15px;
+  color: var(--pine);
+  font-weight: 600;
+}
+.ak-paths svg {
+  flex-shrink: 0;
+  color: var(--green);
+}
+.ak-paths a:hover,
+.ak-assistant .ak-suggestions button:hover {
+  background: #dfefe3;
+}
+.ak-trail,
+.ak-trail span,
+.ak-refine summary,
+.ak-assistant summary,
+.ak-refine form .ak-verified {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.ak-trail {
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--green);
+}
+.ak-trail [aria-current] {
+  font-weight: 700;
+}
+.ak-trail + h3 {
+  margin-top: 16px;
+}
+.ak-refine {
+  margin-top: 16px;
+}
+.ak-refine summary,
+.ak-assistant summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--green);
+}
+.ak-refine summary::after,
+.ak-assistant summary::after {
+  content: "+";
+  margin-left: 6px;
+}
+.ak-refine details[open] summary::after,
+.ak-assistant[open] summary::after {
+  content: "−";
+}
+.ak-refine form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.ak-refine form > :is(div, p) {
+  grid-column: 1/-1;
+}
+.ak-refine form a {
+  margin-left: 12px;
+  text-decoration: underline;
+}
+.ak-refine .ak-filters {
+  margin-top: 12px;
+}
+.ak-refine .ak-filters a {
+  font-size: 14px;
+  background: #e7f2e9;
+  color: var(--green);
+  padding: 7px 12px;
+}
+.ak-results {
+  flex-wrap: wrap;
+}
+.ak-results small {
+  font-weight: 500;
+  font-size: 16px;
+  color: var(--muted);
+}
+.akiba .ak-assistant {
+  background: #f1f7f0;
+  min-width: 0;
+}
+.ak-assistant[open] > * + * {
+  margin-top: 14px;
+}
+.ak-assistant [role="status"] {
+  display: block;
+  font-size: 14px;
+}
+.ak-assistant .ak-suggestions {
+  display: grid;
+  gap: 8px;
+}
+.akiba .ak-assistant .ak-suggestions button {
+  text-align: left;
+  border: 1px solid #ccdece;
+  background: white;
+  color: var(--pine);
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  white-space: normal;
+}
+.akiba :is(.ak-refine, .ak-assistant) button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (max-width: 700px) {
+  .ak-refine form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .ak-refine form .ak-verified {
+    grid-column: 1/-1;
+  }
+  .ak-refine form :is(select, input:not([type="checkbox"])),
+  .ak-directory input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .ak-header .ak-wrap {
+    gap: 6px;
+  }
+  .ak-header .ak-actions {
+    gap: 12px;
+  }
+  .ak-header .ak-actions .ak-cta {
+    display: inline-flex;
+    min-height: 36px;
+    font-size: 13px;
+    padding: 0 11px;
+    white-space: nowrap;
+  }
+  .ak-header .ak-cta svg {
+    display: none;
+  }
+  .ak-header .ak-brand {
+    font-size: 23px;
+    gap: 4px;
+  }
+  .ak-header .ak-brand img {
+    width: 25px;
+  }
+  .ak-dock a.ak-plus {
+    white-space: nowrap;
+    font-size: 11px;
+  }
+}
+@media (max-width: 359px) {
+  .ak-header .ak-actions {
+    gap: 6px;
+  }
+  .ak-header .ak-actions .ak-cta {
+    padding: 0 7px;
+  }
+  .ak-header .ak-brand {
+    font-size: 19px;
+  }
+}
+@media (max-width: 600px) {
+  .ak-paths.ak-subpaths {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 225px;
+    margin-top: 6px;
+    padding: 3px;
+  }
+  .ak-subpaths a {
+    padding: 8px;
+    font-size: 14px;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  .ak-trail span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+.ak-assistant input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.ak-assistant p {
+  font-size: 14px;
+  color: #43594e;
+}
+.akiba .ak-assistant button.ak-clear-notes {
+  background: none;
+  color: var(--green);
+  text-decoration: underline;
+  padding: 0 10px 0 0;
+}

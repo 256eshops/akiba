@@ -1,25 +1,8 @@
-import { ugx, sections } from "../lib/market";
+import { ugx } from "../lib/market";
 import { useState } from "react";
-import taxonomy from "../data/taxonomy.json";
+import { Categories, ListingAssistant } from "./ListingTools";
 import { money, unit, total } from "../lib/price";
 import { Cards, Form } from "./Shared";
-function Categories({ value }) {
-  return (
-    <select aria-label="Category" name="category" defaultValue={value}>
-      <option value="">All categories</option>
-      {sections.map((s) => (
-        <option key={s.key} value={s.key}>
-          {s.title} — {s.sub}
-        </option>
-      ))}
-      {taxonomy.map((t) => (
-        <option key={t} value={t}>
-          {t.replaceAll("/", " / ").replaceAll("-", " ")}
-        </option>
-      ))}
-    </select>
-  );
-}
 function Upload({ p }) {
   const [error, setError] = useState("");
   return (
@@ -74,6 +57,7 @@ export default function Shop({
   messages = [],
 }) {
   const [p = {}] = rows;
+  const [path, setPath] = useState(p.category || "");
   if (view === "products" || view === "wishlists")
     return (
       <>
@@ -144,10 +128,7 @@ export default function Shop({
               defaultValue={(p.price || 0) / 100}
             />
           </label>
-          <label>
-            Category
-            <Categories value={p.category} />
-          </label>
+          <Categories value={path} onChange={setPath} />
           <label>
             Cover URL
             <input type="url" name="cover" defaultValue={p.cover} />
@@ -160,6 +141,7 @@ export default function Shop({
               placeholder="Public description"
             />
           </label>
+          <ListingAssistant onCategory={setPath} />
           <label>
             Versions, one per line
             <textarea name="variants" defaultValue={p.variants} />

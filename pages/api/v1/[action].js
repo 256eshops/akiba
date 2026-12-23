@@ -1,3 +1,4 @@
+import { storeKey } from "../../../lib/categories";
 import { review, importStatements } from "../../../lib/review";
 import { member, query } from "../../../lib/db";
 import { device, getOrder, checkMode } from "../../../lib/vault";
@@ -30,7 +31,7 @@ async function preview(req, res, id) {
   const [part] = await query(
     "SELECT content FROM ak_chunks WHERE asset=$1 AND part=$2",
     file.preview,
-    file.category === "build" ? -4 : -n,
+    storeKey(file.category) === "build" ? -4 : -n,
   );
   check(part, "Preview unavailable.", 404);
   res.setHeader("Content-Type", "image/webp");
@@ -46,7 +47,7 @@ async function deliver(req, res, row) {
   );
   const deposit = row.stage === "deposit";
   const readOnly =
-    deposit || (row.category === "build" && row.tier === "Basic");
+    deposit || (storeKey(row.category) === "build" && row.tier === "Basic");
   const asset = deposit ? row.preview : row.asset;
   if (readOnly)
     check(
@@ -182,12 +183,10 @@ export default async function handler(req, res) {
     if (res.headersSent) return res.end();
     if (!e.http)
       console.error("AKIBA request failed", req.query.action, e.code || e.name);
-    return res
-      .status(e.http || 500)
-      .json({
-        error: e.http
-          ? e.message
-          : "Unable to complete this request. Check your connection and try again.",
-      });
+    return res.status(e.http || 500).json({
+      error: e.http
+        ? e.message
+        : "Unable to complete this request. Check your connection and try again.",
+    });
   }
 }
