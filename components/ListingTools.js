@@ -1,20 +1,35 @@
+import { useCategories } from "./CategoryContext";
 import { useState } from "react";
 import { readReferences } from "../lib/listing-documents";
 import { Sparkles } from "lucide-react";
-import { childrenOf, categoryName, trail } from "../lib/categories";
+import { trail } from "../lib/categories";
 import {
   draftDescription,
   rewriteLocally,
   suggestions,
 } from "../lib/listing-assistant";
 
-export function Categories({ value, onChange, store }) {
+export function Categories({ value, onChange, required = false }) {
+  const { childrenOf, categoryName, byPath } = useCategories();
   const levels = ["", ...trail(value)];
+  if (value && !byPath.has(value))
+    return (
+      <label>
+        Category unavailable. Choose a new category.
+        <select required value="" onChange={(e) => onChange(e.target.value)}>
+          <option value="">Choose a category</option>
+          {childrenOf().map((path) => (
+            <option key={path} value={path}>
+              {categoryName(path)}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
   return (
     <>
       <input type="hidden" name="category" value={value} />
       {levels.map((parent, i) => {
-        if (store && !parent) return null;
         const choices = childrenOf(parent);
         if (!choices.length) return null;
         return (
@@ -25,6 +40,7 @@ export function Categories({ value, onChange, store }) {
                 ? "Subcategory"
                 : "Under " + categoryName(parent)}
             <select
+              required={required && !parent}
               value={levels[i + 1] || parent}
               onChange={(e) => onChange(e.target.value)}
             >
@@ -44,7 +60,9 @@ export function Categories({ value, onChange, store }) {
   );
 }
 
-export function ListingAssistant({ store, onCategory }) {
+export function ListingAssistant({ onCategory }) {
+  const categories = useCategories();
+  const { categoryName } = categories;
   const [audience, setAudience] = useState("");
   const [contents, setContents] = useState("");
   const [result, setResult] = useState(null);
@@ -91,7 +109,7 @@ export function ListingAssistant({ store, onCategory }) {
     const paths = suggestions(
       title,
       [description, facts.contents, facts.audience, facts.references].join(" "),
-      store,
+      categories,
     );
     if (
       !facts.contents &&

@@ -1,14 +1,8 @@
+import { useCategories } from "./CategoryContext";
 import { useState } from "react";
 import { ChevronRight, SlidersHorizontal, X } from "lucide-react";
-import {
-  categoryName,
-  categoryPaths,
-  childrenOf,
-  kindLabels,
-  trail,
-} from "../lib/categories";
+import { categoryMedia, kindLabels, trail } from "../lib/categories";
 import { languages } from "../lib/uganda";
-import { sections } from "../lib/market";
 
 function url(values) {
   const params = new URLSearchParams(
@@ -26,8 +20,31 @@ export function Hidden({ values }) {
 export function Browse({ category, query, sort, filters, showCategories }) {
   const [term, setTerm] = useState("");
   const link = (path) => url({ ...filters, query, sort, category: path });
+  const { rows, byPath, categoryName, childrenOf, categoryPaths } =
+    useCategories();
   const children = childrenOf(category);
-  const local = sections.find((s) => s.key === category);
+  const sections = rows
+    .filter((row) => row.featured)
+    .map((row) => ({ key: row.path, title: row.name }));
+  const current = byPath.get(category);
+  const local = {
+    matches: rows
+      .filter((row) => row.collection === category)
+      .map((row) => row.path),
+  };
+  function thumb(path) {
+    const row = byPath.get(path),
+      id = row?.icon || row?.image;
+    return id ? (
+      <img
+        className="category-thumb"
+        loading="lazy"
+        src={categoryMedia(id)}
+        alt=""
+      />
+    ) : null;
+  }
+
   const roots = childrenOf().filter(
     (path) => !sections.some((s) => s.key === path),
   );
@@ -79,6 +96,7 @@ export function Browse({ category, query, sort, filters, showCategories }) {
           <div className="ak-paths">
             {matches.map((path) => (
               <a key={path} href={link(path)}>
+                {thumb(path)}
                 {search ? labels(path) : categoryName(path)}
                 <ChevronRight size={16} />
               </a>
@@ -87,8 +105,15 @@ export function Browse({ category, query, sort, filters, showCategories }) {
           </div>
         </section>
       )}
-      {category && (
+      {current && (
         <section className="ak-directory">
+          {current.image && (
+            <img
+              className="category-banner"
+              alt=""
+              src={categoryMedia(current.image)}
+            />
+          )}
           <nav className="ak-trail" aria-label="Category path">
             <a href={url({ ...filters, query, sort, categories: "all" })}>
               Categories
@@ -105,12 +130,14 @@ export function Browse({ category, query, sort, filters, showCategories }) {
               </span>
             ))}
           </nav>
+          {current.subtitle && <p>{current.subtitle}</p>}
           {!!(children.length || local?.matches.length) && (
             <>
               <h3>Subcategories</h3>
               <div className="ak-paths ak-subpaths">
                 {[...children, ...(local?.matches || [])].map((path) => (
                   <a href={link(path)} key={path}>
+                    {thumb(path)}
                     {categoryName(path)}
                     <ChevronRight size={16} />
                   </a>

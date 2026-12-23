@@ -1,3 +1,4 @@
+import { CategoryProvider } from "../components/CategoryContext";
 import { useEffect } from "react";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
@@ -31,7 +32,9 @@ export default function App({ Component, pageProps }) {
         />
         <meta name="theme-color" content="#fffefa" />
       </Head>
-      <Component {...pageProps} />
+      <CategoryProvider rows={pageProps.categoryRows}>
+        <Component {...pageProps} />
+      </CategoryProvider>
     </>
   );
 }

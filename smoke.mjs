@@ -670,6 +670,113 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     },
   );
   await t.test(
+    "Admins manage database categories and hidden branches without changing orders",
+    async () => {
+      const admin = await signIn("signup", { email: "review@example.org" });
+      const dash = "/admin/categories";
+      await checkReturn(dash, account());
+      assert.equal(
+        (await fetch(base + dash, { headers: { cookie: owner } })).status,
+        404,
+      );
+      const api = async (body, expected = 200, cookie = admin) => {
+        const res = await fetch(base + "/api/v1/categories", {
+          method: "POST",
+          headers: { cookie, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        assert.equal(res.status, expected, data.error || body.action);
+        return data;
+      };
+      const catalog = async () =>
+        JSON.parse(await get("/api/v2/categories", owner)).categories;
+      const initial = await catalog();
+      assert.equal(initial.length, 402);
+      const allPaths = new Set(initial.map((row) => row.path));
+      assert.ok(allPaths.has("education/secondary/a-level"));
+      for (const path of JSON.parse(readFileSync("data/taxonomy.json", "utf8")))
+        assert.ok(allPaths.has(path), path);
+      const create = {
+        action: "create",
+        name: "Craft workshops",
+        position: 1,
+        featured: true,
+        active: true,
+      };
+      await api(create, 403, owner);
+      await api(create, 403, "");
+      await api({ ...create, icon: "bad" }, 400);
+      const png = (
+        await sharp({
+          create: { width: 30, height: 30, channels: 3, background: "green" },
+        })
+          .png()
+          .toBuffer()
+      ).toString("base64");
+      const { path } = await api({ ...create, icon: png, image: png });
+      await api(create, 409);
+      const child = (
+        await api({ ...create, parent: path, featured: false, name: "Weaving" })
+      ).path;
+      const remove = (path, version = 1, status = 200) =>
+        api({ action: "delete", path, version }, status);
+      await remove(path, 1, 409);
+      const home = await getProps("/");
+      assert.equal(home.categoryRows[0].path, path);
+      const icon = "/api/category-image?id=" + home.categoryRows[0].icon;
+      assert.equal(
+        (await fetch(base + icon)).headers.get("content-type"),
+        "image/webp",
+      );
+      assert.equal(
+        (await fetch(base + "/" + child, { redirect: "manual" })).status,
+        307,
+      );
+      assert.match(await get("/products/new", owner), /Craft workshops/);
+      const move = (from, to, status = 200) =>
+        api({ action: "move", from, to, product: id }, status);
+      await move(product.category, child);
+      await move(product.category, child, 409);
+      await remove(child, 1, 409);
+      assert.equal(
+        (await getProps("/discover?category=" + path)).rows[0].id,
+        id,
+      );
+      const dashboard = await getProps(dash + "?path=" + path, admin);
+      assert.equal(dashboard.products.find((p) => p.id === id).category, child);
+      assert.equal(dashboard.selected.name, create.name);
+      const update = {
+        ...create,
+        action: "update",
+        path,
+        version: 1,
+        name: "Craft classes",
+        active: false,
+      };
+      await api(update);
+      await api(update, 409);
+      assert.ok(!(await catalog()).some((row) => row.path.startsWith(path)));
+      assert.equal((await fetch(base + icon)).status, 404);
+      assert.equal(
+        (await getProps("/discover?category=" + child)).rows.length,
+        0,
+      );
+      await post("save", { ...product, id, category: child }, owner, 400);
+      assert.ok((await getProps("/l/" + id)).rows.length);
+      await api({ ...update, version: 2, active: true });
+      assert.ok(
+        (await catalog()).some(
+          (r) => r.path === path && r.name === update.name,
+        ),
+      );
+      await move(child, product.category);
+      await remove(child);
+      await remove(path, 3);
+      assert.equal((await catalog()).length, 402);
+    },
+  );
+  await t.test(
     "Original routes, redirects and signed-in navigation",
     async () => {
       const routes =
@@ -1241,6 +1348,21 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       );
       const reviewer = await signIn("signup", { email: "review@example.org" });
       await api(
+        "categories",
+        {
+          action: "move",
+          product: plan.id,
+          from: "build/house-plans",
+          to: "books/fiction",
+        },
+        reviewer,
+      );
+      const reclassified = (await getProps(plan.path)).rows[0];
+      assert.equal(reclassified.category, "books/fiction");
+      assert.equal(reclassified.store_key, "build");
+      await api("file?id=" + basic, null, guest, 403);
+      await api("file?id=" + basic + "&page=2", null, guest);
+      await api(
         "review",
         { action: "verify", subject: "kintu", reason: "Fixture verification" },
         reviewer,
@@ -1383,7 +1505,7 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
  INSERT INTO products VALUES('product','creator','Guide','Example',12000,'',1,0);
  INSERT INTO details VALUES('product','digital','scholar','','');
  INSERT INTO ak_assets VALUES('asset','creator','guide.pdf','pdf',1000,1,3,0);
- INSERT INTO ak_listings VALUES('product','guide','English',NULL,'asset',0,'');
+ INSERT INTO ak_listings VALUES('product','guide','English',NULL,'asset',0,'','scholar');
  INSERT INTO ak_tiers VALUES('product','Full access','Guide',12000,'asset');
  `);
   const post = (path, payload, signed = false) => {

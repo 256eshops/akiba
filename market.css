@@ -2072,3 +2072,148 @@ div.ak-blank {
   text-decoration: underline;
   padding: 0 10px 0 0;
 }
+.ak-tile img,
+.category-thumb,
+.ca-list img {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: none;
+}
+.ak-paths a:has(.category-thumb) {
+  justify-content: start;
+}
+.ak-paths a:has(.category-thumb) svg {
+  margin-left: auto;
+}
+.ak-tile div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.category-banner {
+  display: block;
+  width: 100%;
+  max-height: 230px;
+  object-fit: cover;
+  border-radius: 13px;
+  margin-bottom: 16px;
+}
+.ca-page {
+  padding-block: 32px;
+  overflow-wrap: anywhere;
+}
+.ca-page > .ak-heading {
+  margin: 10px 0;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ca-grid,
+.ca-stack,
+.ca-box,
+.ca-box label,
+.ca-media {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+.ca-grid {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  align-items: start;
+  margin-top: 22px;
+}
+.ca-box {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(14px, 2vw, 26px);
+}
+.ca-box label {
+  font-size: 14px;
+  font-weight: 650;
+  gap: 6px;
+}
+.ca-box small {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ca-box :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 400;
+  border: 1px solid #ccdbce;
+  border-radius: 10px;
+  padding: 9px;
+}
+.ca-box input[type="file"] {
+  font-size: 13px;
+}
+.ca-list {
+  max-height: 60vh;
+  overflow: auto;
+  padding: 3px;
+}
+.ca-list > a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.ca-list a:hover {
+  background: #f1f7f0;
+}
+.ca-list a div {
+  flex: 1;
+  min-width: 0;
+}
+.ca-list a svg {
+  flex: none;
+  color: var(--green);
+}
+.ca-checks,
+.ca-checks label,
+.ca-current {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ca-current img {
+  width: 75px;
+  max-height: 65px;
+  object-fit: contain;
+}
+.ca-media {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ca-delete,
+.ca-error {
+  color: #9b2121;
+  font-weight: 600;
+}
+.ca-add {
+  color: var(--green);
+  font-weight: 700;
+}
+.ca-error {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  background: #ffe6e1;
+  padding: 16px;
+  border-radius: 14px;
+}
+@media (max-width: 850px) {
+  .ca-grid {
+    grid-template-columns: 1fr;
+  }
+  .ca-list {
+    max-height: 32vh;
+  }
+  .ca-media {
+    grid-template-columns: 1fr;
+  }
+}

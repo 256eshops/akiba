@@ -1,3 +1,4 @@
+import { manageCategory } from "../../../lib/category-admin";
 import { storeKey } from "../../../lib/categories";
 import { review, importStatements } from "../../../lib/review";
 import { member, query } from "../../../lib/db";
@@ -18,7 +19,7 @@ export const maxDuration = 60;
 
 async function preview(req, res, id) {
   const [file] = await query(
-    "SELECT d.category,a.preview,a.voice,f.pages,f.kind FROM ak_listings a JOIN products p ON a.product=p.id JOIN details d ON d.product=p.id JOIN ak_assets f ON f.id=a.preview WHERE a.product=$1 AND p.published=1",
+    "SELECT d.category,a.store_key,a.preview,a.voice,f.pages,f.kind FROM ak_listings a JOIN products p ON a.product=p.id JOIN details d ON d.product=p.id JOIN ak_assets f ON f.id=a.preview WHERE a.product=$1 AND p.published=1",
     id,
   );
   check(file, "Not available.", 404);
@@ -31,7 +32,7 @@ async function preview(req, res, id) {
   const [part] = await query(
     "SELECT content FROM ak_chunks WHERE asset=$1 AND part=$2",
     file.preview,
-    storeKey(file.category) === "build" ? -4 : -n,
+    storeKey(file.store_key || file.category) === "build" ? -4 : -n,
   );
   check(part, "Preview unavailable.", 404);
   res.setHeader("Content-Type", "image/webp");
@@ -47,7 +48,9 @@ async function deliver(req, res, row) {
   );
   const deposit = row.stage === "deposit";
   const readOnly =
-    deposit || (storeKey(row.category) === "build" && row.tier === "Basic");
+    deposit ||
+    (storeKey(row.store_key || row.category) === "build" &&
+      row.tier === "Basic");
   const asset = deposit ? row.preview : row.asset;
   if (readOnly)
     check(
@@ -105,6 +108,8 @@ export default async function handler(req, res) {
       );
     }
     const user = await member(req);
+    if (action === "categories")
+      return res.json(await manageCategory(user, body));
     if (action === "review") return res.json(await review(user, body));
     if (["wallet", "upload", "publish", "visibility"].includes(action)) {
       check(user, "Sign in to continue.", 401);
