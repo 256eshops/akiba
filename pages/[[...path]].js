@@ -3,12 +3,17 @@ import { ArrowRight, Search } from "lucide-react";
 import { Header, Footer } from "../components/Marketplace";
 import { shareOrigin } from "../lib/app-origin.mjs";
 import { guides, pages } from "../lib/guides";
-import taxonomy from "../data/taxonomy.json";
+import { activeCategory } from "../lib/category-data";
 import { member } from "../lib/db";
 
 export async function getServerSideProps({ params, req, res, query }) {
   const path = (params.path || []).join("/");
-  if (taxonomy.includes(path))
+  if (
+    path &&
+    !Object.hasOwn(pages, path) &&
+    !/^(blog|help)(\/|$)/.test(path) &&
+    (await activeCategory(path))
+  )
     return {
       redirect: {
         destination: "/discover?category=" + encodeURIComponent(path),

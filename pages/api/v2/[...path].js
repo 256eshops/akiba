@@ -1,7 +1,7 @@
 import { articleText } from "../../../lib/articles";
 import { member, query } from "../../../lib/db";
 import docs from "../../../data/docs.json";
-import taxonomy from "../../../data/taxonomy.json";
+import { publicCategories } from "../../../lib/category-data";
 import { origin } from "../../../lib/payments";
 
 export default async function handler(req, res) {
@@ -31,9 +31,9 @@ export default async function handler(req, res) {
   if (slug) return missing();
   if (resource === "categories" && !id)
     return ok({
-      categories: taxonomy.map((path) => ({
+      categories: (await publicCategories()).map(({ path, name }) => ({
         path,
-        name: path.split("/").pop().replaceAll("-", " "),
+        name,
       })),
     });
   if (resource === "user" && !id) {
