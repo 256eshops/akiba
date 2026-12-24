@@ -1,3 +1,4 @@
+import SaleAlerts from "./SaleAlerts";
 import { useCategories } from "./CategoryContext";
 import { useEffect, useState, useRef } from "react";
 import { Button } from "@openuidev/react-ui/Button";
@@ -102,6 +103,7 @@ export function Header({ user, view, reviewer }) {
           <Brand />
           <nav aria-label="Marketplace">{nav}</nav>
           <div className="ak-actions">
+            {user && <SaleAlerts key={user.id} member={user.id} />}
             <a
               className="ak-cart"
               href="/checkout"
@@ -145,6 +147,7 @@ export function Header({ user, view, reviewer }) {
                       <a href="/signup">Create account</a>
                     </>
                   )}
+                  <a href="/earn">Earn with referrals</a>
                   <a href="/events/tickets">My tickets</a>
                   <a href="/events/manage">Manage events</a>
                   <a href="/saved">Saved products</a>
@@ -459,6 +462,13 @@ export default function Marketplace(props) {
             </p>
             <SearchBar />
           </section>
+          <a href="/earn" className="ak-earn-strip">
+            <span>
+              <strong>Earn with AKIBA</strong> · Share products and earn 10% on
+              eligible sales
+            </span>
+            <ArrowRight size={20} />
+          </a>
           <CategoryTiles />
           <a href="/events" className="ev-callout">
             <Ticket size={26} />

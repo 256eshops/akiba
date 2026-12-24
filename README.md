@@ -16,6 +16,15 @@ Before deployment, apply [the events migration](supabase/migrations/202606030000
 
 The optional listing assistant ranks categories using product details and optional reference notes on the device. Sellers can select up to three PDF, DOCX, TXT or Markdown files (5 MB per file). They can edit the extracted text before drafting. The assistant reads up to five pages per PDF and 6,000 characters in total. These references are separate from buyer downloads and are never submitted with the form. Check drafts for private information before applying them. When an English browser language model is already available, it can draft a description from the title, description, audience and included items. Other browsers assemble the supplied notes into editable text. No cloud key or model download is required. Sellers review and apply suggestions before saving. The assistant does not automatically read buyer files, paid content or wallet details.
 
+## Affiliate network and sale alerts
+
+[Earn with AKIBA](/earn) lists eligible published Mobile Money products. Joining is free. Link a wallet, pick a product and share its personal link. The existing split pays 80% to the vendor and 10% to the promoter on eligible referrals. AKIBA retains the remainder. Direct sales still pay the vendor 80%. USD contacts remain tracking-only.
+
+- [My sales](/earn?view=vendor) shows direct and referred orders, product totals and promoter handles. Vendors can opt out when publishing or pause future referrals per product.
+- [My referrals](/earn?view=affiliate) separates confirmed earnings from transfers sent, queued, held or failed. Deposits and balances count as one sale. Mobile Money payouts use the existing verified provider flow and require enabled live payouts.
+- Apply [the referral migration](supabase/migrations/20261224185000_referrals.sql) after the vault migration to count unique browsers per link and remember a product’s most recent eligible referral for up to 30 days on that browser. Until then, links work on the referred page and visit counts are hidden. The visit table stores a hashed device identifier, product, affiliate and latest timestamp.
+- The bell reads the latest 12 product payments and commissions from the signed-in account’s payment records. Visible pages refresh every 12 seconds. For live Mobile Money payments, Stripe purchases and subscription renewals, the server also attempts transactional email immediately when `RESEND_API_KEY`, `MAIL_FROM` and `APP_URL` are configured. Failed emails do not affect settlement. Test payments never trigger these emails.
+
 ## Optional vendor promotions
 
 Standard listings have no subscription charge. Existing sales commissions apply on every plan. From [Products](/products), select **Promote a product** to feature one published listing. Up to two eligible products rotate at the top of Home and matching Explore results. Sponsored products appear once and follow marketplace filters. Explicit price ordering and Saved stay unchanged. Unpublished products lose placement. A card subscription keeps renewing until cancelled, even if a product is unpublished.

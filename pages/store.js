@@ -26,6 +26,8 @@ const menu = [
   ["Workflows", "/workflows"],
   ["Discounts", "/checkout/discounts"],
   ["Upsells", "/checkout/upsells"],
+  ["Earn with referrals", "/earn"],
+  ["Vendor earnings", "/earn?view=vendor"],
   ["Affiliates", "/affiliates"],
   ["Collaborators", "/collaborators"],
   ["Widgets", "/widgets"],

@@ -1,42 +1,53 @@
 import { useState } from "react";
 import { Button } from "@openuidev/react-ui/Button";
 import { kindLabels, storeKey } from "../lib/categories";
-import { tiers, languages } from "../lib/uganda";
+import { ugx } from "../lib/market";
+import { suggestions } from "../lib/listing-assistant";
+import { tiers, languages, split } from "../lib/uganda";
 import { useCategories } from "./CategoryContext";
 import { Categories, ListingAssistant } from "./ListingTools";
 import { Connect, publishProduct, Share, useAction } from "./Uganda";
 import { Form } from "./Shared";
 
-function Delivery({ stores, store, setStore }) {
+function Delivery({ stores, store, setStore, referrals }) {
   const { categoryName } = useCategories();
   const build = store === "build";
   const options = build ? tiers : [["Full access", ""]];
   return (
     <>
-      <div className="ug-fields">
+      <details className="ak-listing-options">
+        <summary>
+          Delivery · {categoryName(store)} · Language &amp; voice intro
+        </summary>
+        <div className="ug-fields">
+          <label>
+            Delivery store
+            <select
+              name="store"
+              value={store}
+              onChange={(e) => setStore(e.target.value)}
+            >
+              {stores.map((k) => (
+                <option value={k} key={k}>
+                  {categoryName(k)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Language
+            <select name="language">
+              {languages.map((l) => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          </label>
+        </div>
         <label>
-          Delivery store
-          <select
-            name="store"
-            value={store}
-            onChange={(e) => setStore(e.target.value)}
-          >
-            {stores.map((k) => (
-              <option value={k} key={k}>
-                {categoryName(k)}
-              </option>
-            ))}
-          </select>
+          Voice introduction (optional, 60 seconds, 2 MiB)
+          <input name="voice" type="file" accept="audio/*" capture="user" />
         </label>
-        <label>
-          Language
-          <select name="language">
-            {languages.map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
-        </label>
-      </div>
+      </details>
       {build && (
         <>
           <label>
@@ -103,9 +114,9 @@ function Delivery({ stores, store, setStore }) {
           )}
         </fieldset>
       ))}
-      <label>
-        Public voice introduction (optional, 60 seconds, 2 MiB)
-        <input name="voice" type="file" accept="audio/*" capture="user" />
+      <label className="ug-check">
+        <input name="referrals" type="checkbox" defaultChecked={referrals} />{" "}
+        Allow affiliates to promote this product
       </label>
       <label className="ug-check">
         <input type="checkbox" required />I own the rights to sell these files
@@ -122,6 +133,8 @@ export default function ProductEditor({
   origin,
   wallet,
 }) {
+  const categories = useCategories();
+  const [matches, setMatches] = useState([]);
   const [path, setPath] = useState(p.category || "");
   const [currency, setCurrency] = useState(p.id && !p.slug ? "USD" : "UGX");
   // Remember each amount separately. Changing currency never converts a price.
@@ -139,12 +152,25 @@ export default function ProductEditor({
   const mobile = shillings && (!!p.slug || Number(prices.UGX) > 0);
   const store =
     selectedStore ||
-    (stores.includes(storeKey(path)) ? storeKey(path) : stores[0]);
+    (stores.includes(storeKey(path))
+      ? storeKey(path)
+      : stores.includes("books")
+        ? "books"
+        : stores[0]);
   const unavailable =
     mode === "disabled" || !stores.length || wallet?.suspended;
   const canPublish = mobile && linked && !unavailable;
   const membership = kind === "membership";
   function publish(e) {
+    if (e.nativeEvent.submitter?.name === "saveDraft") {
+      const fields = e.currentTarget.elements;
+      for (const k of ["title", "price", "cover"])
+        if (!fields.namedItem(k).reportValidity()) {
+          e.preventDefault();
+          break;
+        }
+      return;
+    }
     e.preventDefault();
     if (!linked || unavailable || busy) return;
     const data = new FormData(e.currentTarget);
@@ -163,8 +189,11 @@ export default function ProductEditor({
         <h2>Your product is live</h2>
         <a href={done.path}>{origin + done.path}</a>
         <Share origin={origin} {...done} />
-        <a className="ug-link" href="/wallet">
-          Go to wallet
+        <a className="ug-link" href="/earn?view=vendor">
+          Track sales and referrals →
+        </a>
+        <a className="ug-link" href="/create">
+          Add another product →
         </a>
       </div>
     );
@@ -190,27 +219,11 @@ export default function ProductEditor({
               required
               maxLength="150"
               defaultValue={p.title}
-              placeholder="Name"
+              placeholder="e.g. Biology revision notes"
+              onBlur={(e) =>
+                setMatches(suggestions(e.target.value, "", categories))
+              }
             />
-          </label>
-          <label>
-            Product type
-            <select
-              name="kind"
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-            >
-              {Object.entries(kindLabels).map(([value, label]) => (
-                <option
-                  key={value}
-                  value={value}
-                  disabled={shillings && value === "membership"}
-                >
-                  {label}
-                  {shillings && value === "membership" ? " (USD only)" : ""}
-                </option>
-              ))}
-            </select>
           </label>
           <div className="ak-pricing">
             <label>
@@ -264,27 +277,81 @@ export default function ProductEditor({
                   : "Stripe · Enter dollars and cents or 0 for free access."}
             </small>
           )}
+          {mobile && Number(prices.UGX) >= 1000 && (
+            <div className="ak-sale-split">
+              <strong>
+                You keep {ugx(split(Number(prices.UGX), true).creator)}
+              </strong>
+              <small>
+                On a referred sale, AKIBA pays the affiliate{" "}
+                {ugx(split(Number(prices.UGX), true).affiliate)} from its share.
+              </small>
+            </div>
+          )}
+          {!path && matches.length > 0 && (
+            <div
+              className="ak-category-picks"
+              aria-label="Suggested categories"
+            >
+              {matches.map((k) => (
+                <button
+                  type="button"
+                  key={k}
+                  title={categories.label(k)}
+                  onClick={() => setPath(k)}
+                >
+                  {categories.categoryName(k)}
+                </button>
+              ))}
+            </div>
+          )}
           <Categories value={path} onChange={setPath} required={canPublish} />
-          <label>
-            Cover URL
-            <input type="url" name="cover" defaultValue={p.cover} />
-          </label>
-          <label>
-            Description
-            <textarea
-              name="description"
-              defaultValue={p.description}
-              required={canPublish}
-              maxLength={mobile ? 4000 : undefined}
-              placeholder="Public description"
-            />
-          </label>
-          <ListingAssistant onCategory={setPath} />
-          <fieldset hidden={mobile} disabled={mobile} className="ak-fields">
+          <details className="ak-listing-options" open={!!p.id}>
+            <summary>
+              {kindLabels[kind]} · Type, cover &amp; description
+            </summary>
             <label>
-              Versions, one per line
-              <textarea name="variants" defaultValue={p.variants} />
+              Product type
+              <select
+                name="kind"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              >
+                {Object.entries(kindLabels).map(([value, label]) => (
+                  <option
+                    key={value}
+                    value={value}
+                    disabled={shillings && value === "membership"}
+                  >
+                    {label}
+                    {shillings && value === "membership" ? " (USD only)" : ""}
+                  </option>
+                ))}
+              </select>
             </label>
+            <label>
+              Cover URL
+              <input type="url" name="cover" defaultValue={p.cover} />
+            </label>
+            <label>
+              Description
+              <textarea
+                name="description"
+                defaultValue={p.description}
+                maxLength={mobile ? 4000 : undefined}
+                placeholder="What will buyers get?"
+              />
+            </label>
+            <ListingAssistant onCategory={setPath} />
+          </details>
+          <fieldset hidden={mobile} disabled={mobile} className="ak-fields">
+            <details className="ak-listing-options" open={!!p.variants}>
+              <summary>Product versions (optional)</summary>
+              <label>
+                One version per line
+                <textarea name="variants" defaultValue={p.variants} />
+              </label>
+            </details>
             <label>
               Content
               <textarea
@@ -318,10 +385,23 @@ export default function ProductEditor({
           )}
           {(!p.id || p.slug) && !unavailable && linked && (
             <fieldset hidden={!mobile} disabled={!mobile} className="ak-fields">
-              <Delivery {...{ stores, store, setStore }} />
+              <Delivery
+                {...{ stores, store, setStore }}
+                referrals={p.referrals ?? true}
+              />
               <Button type="submit" disabled={busy}>
                 Publish and get share link
               </Button>
+              <button
+                type="submit"
+                className="ug-link"
+                disabled={busy}
+                name="saveDraft"
+                value="1"
+                formNoValidate
+              >
+                Save draft without files
+              </button>
             </fieldset>
           )}
         </fieldset>

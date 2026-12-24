@@ -139,7 +139,7 @@ export function Phone({ fixed }) {
     </div>
   );
 }
-export function Connect({ mode, onLinked }) {
+export function Connect({ mode, onLinked, affiliate = false }) {
   const [sent, setSent] = useState(null),
     { run, error, busy } = useAction();
   function submit(e) {
@@ -165,8 +165,9 @@ export function Connect({ mode, onLinked }) {
     <form onSubmit={submit} className="ug-card ug-stack">
       <h2>Connect your payout wallet</h2>
       <p>
-        Receive 80% of each UGX sale on your phone. The first three sales have a
-        24-hour hold until your creator identity is verified.
+        {affiliate
+          ? "Link your own Mobile Money number to get your referral links and receive commissions."
+          : "Receive 80% of each UGX sale on your phone. The first three sales have a 24-hour hold until your creator identity is verified."}
       </p>
       <Mode mode={mode} />
       <Phone fixed={sent?.network} />
@@ -263,6 +264,14 @@ function Earnings({ mode, wallet, transfers, products, origin }) {
           Creator dashboard
         </a>
       </div>
+      <div className="ug-row">
+        <a href="/earn?view=vendor" className="ug-link">
+          Vendor performance →
+        </a>
+        <a href="/earn?view=affiliate" className="ug-link">
+          Referral earnings →
+        </a>
+      </div>
       <h2>Your listings</h2>
       {error}
       {!products.length && (
@@ -299,7 +308,9 @@ function Earnings({ mode, wallet, transfers, products, origin }) {
       })}
       <h2>Transfers</h2>
       <p>
-        Earn 10% by sharing a referral link from another creator’s product page.
+        <a href="/earn" className="ug-link">
+          Find products to promote and earn 10% →
+        </a>
       </p>
       {transfers.map((t) => (
         <div key={t.order_id} className="ug-card">
@@ -360,6 +371,7 @@ export async function publishProduct(data, setProgress) {
   const body = {
     store,
     draftId: data.get("id") || undefined,
+    referrals: data.has("referrals"),
     options: [],
     installments: data.has("installments"),
   };
@@ -573,7 +585,8 @@ export function MobileBuy({
   const [index, select] = useState(0),
     [partial, change] = useState(false);
   const { tier, amount } = mobile.tiers[index];
-  const canRefer = wallet && !wallet.suspended && user.id !== item.owner;
+  const canRefer =
+    mobile.referrals && wallet && !wallet.suspended && user.id !== item.owner;
   const [refer, toggle] = useState(false);
   const path =
     sharePath(item.handle, item.slug) +
@@ -642,9 +655,10 @@ export function MobileBuy({
           Include my referral and earn 10% on eligible sales
         </label>
       ) : (
+        mobile.referrals &&
         !wallet && (
-          <a className="ug-link" href="/wallet">
-            Connect a wallet to earn 10% on referrals
+          <a className="ug-link" href="/earn">
+            Join the affiliate network to earn 10%
           </a>
         )
       )}
