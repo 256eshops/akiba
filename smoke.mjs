@@ -167,6 +167,8 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     [
       "--require",
       "./tests/workos-fixture.cjs",
+      "--import",
+      "./tests/premium-fixture.mjs",
       "node_modules/next/dist/bin/next",
       "start",
       "-H",
@@ -463,7 +465,8 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     "Start selling resumes at Create and opens the product editor",
     async () => {
       const home = await get("/");
-      assert.match(home, /href="\/signup\?next=\/create"/);
+      assert.match(home, /href="\/sell"/);
+      assert.match(await get("/sell"), /href="\/signup\?next=\/create"/);
       const callback = await begin("signup", { ...account(), next: "/create" });
       const response = await callback();
       assert.equal(response.headers.get("location"), "/create");
@@ -471,10 +474,18 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         .getSetCookie()
         .find((c) => c.startsWith("session="))
         .split(";")[0];
-      assert.match(await get("/create", cookie), /href="\/products\/new"/);
-      const edit = await get("/products/new", cookie);
-      assert.match(edit, /Listing assistant/);
-      assert.match(edit, /value="3d"/);
+      for (const path of ["/create", "/products/new"]) {
+        const edit = await get(path, cookie);
+        assert.match(edit, /Listing assistant/);
+        assert.match(edit, /value="3d"/);
+        assert.match(edit, /href="\/events\/new"/);
+        assert.match(edit, /aria-pressed="true"[^>]*>UGX<\/button>/);
+        assert.match(edit, /aria-pressed="false"[^>]*>USD<\/button>/);
+        assert.match(
+          edit,
+          /step="1"[^>]*name="price"|name="price"[^>]*step="1"/,
+        );
+      }
     },
   );
 
@@ -492,6 +503,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     async () => {
       const credentials = account();
       for (const path of [
+        "/premium",
         "/products/new",
         "/products",
         "/library",
@@ -545,10 +557,29 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     category: "shots",
     body: "Private tutorial",
   };
-  await post("save", product, owner);
+  await t.test("A shilling price cannot reach dollar checkout", async () => {
+    await post(
+      "save",
+      { ...product, currency: "UGX", price: "15000", published: "on" },
+      owner,
+      400,
+    );
+    await post("save", { ...product, currency: "EUR" }, owner, 400);
+    await post(
+      "save",
+      { ...product, currency: "USD", price: "12.505" },
+      owner,
+      400,
+    );
+  });
+  await post("save", { ...product, currency: "USD" }, owner);
   const id = (await get("/products", owner)).match(
     /products\/([a-f0-9-]{36})/,
   )[1];
+  const editor = await get("/products/" + id + "/edit", owner);
+  assert.match(editor, /value="12.5"/);
+  assert.match(editor, /name="currency" value="USD"/);
+  assert.doesNotMatch(editor, /aria-label="Currency"/);
   assert.doesNotMatch(await get("/discover"), /Watercolour/);
   await post("save", { ...product, id, published: "on" }, owner);
   checkShare(
@@ -1137,6 +1168,29 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       }
       await get("/wallet", owner);
       await get("/create", owner);
+      const draft = {
+        currency: "UGX",
+        title: "Shilling draft",
+        category: "scholar",
+        price: "12500",
+        kind: "ebook",
+      };
+      await post("save", { ...draft, price: "12500.01" }, owner, 400);
+      await post("save", { ...draft, price: "999" }, owner, 400);
+      await post("save", draft, owner);
+      const item = (await getProps("/products", owner)).rows.find(
+        (r) => r.title === draft.title,
+      );
+      assert.equal(item.price, 12500);
+      assert.equal(item.mobile_draft, 1);
+      assert.equal(item.published, 0);
+      assert.doesNotMatch(await get("/discover"), /Shilling draft/);
+      const draftId = item.id;
+      await post("save", { ...draft, id: draftId }, buyer, 403);
+      await post("save", { ...draft, id: draftId, price: "15000" }, owner);
+      const draftEditor = await get("/products/" + draftId + "/edit", owner);
+      assert.match(draftEditor, /value="15000"/);
+      assert.match(draftEditor, /name="currency" value="UGX"/);
       async function link(cookie, handle, phone) {
         const data = { handle, phone, name: handle, network: "mtn" };
         const { testCode } = await (
@@ -1197,13 +1251,43 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
             options,
             voice,
             language: "Luganda",
+            currency: "UGX",
             title: "Makerere " + category,
             installments: true,
           })
         ).json();
-      const scholar = await listing("scholar/study-guides", [
-        { asset, price: 15000 },
-      ]);
+      for (const invalid of [
+        { currency: "USD" },
+        { kind: "membership" },
+        { options: [{ asset, price: 1000.5 }] },
+      ])
+        await api(
+          "publish",
+          {
+            title: "Invalid price or type",
+            category: "scholar",
+            language: "English",
+            options: [{ asset, price: 15000 }],
+            ...invalid,
+          },
+          owner,
+          400,
+        );
+      await api("visibility", { id: draftId, publish: true }, owner, 404);
+      const complete = {
+        draftId,
+        kind: "ebook",
+        currency: "UGX",
+        category: "scholar/study-guides",
+        options: [{ asset, price: 15000 }],
+        voice,
+        language: "Luganda",
+        title: "Makerere scholar/study-guides",
+      };
+      const scholar = await (await api("publish", complete)).json();
+      assert.equal(scholar.id, draftId);
+      await api("publish", complete, owner, 403);
+      await post("save", { ...draft, id: draftId }, owner, 403);
       const page = await fetch(base + scholar.path);
       assert.equal(page.status, 200);
       const guest = page.headers.get("set-cookie").split(";")[0];
@@ -1423,6 +1507,244 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       await api("visibility", { id: plan.id, publish: true }, owner, 404);
       db.prepare("UPDATE ak_licenses SET revoked=1").run();
       await api("file?id=" + sale, null, guest, 403);
+    },
+  );
+  await t.test(
+    "Premium charges the seller separately and rotates only active listings",
+    async (t) => {
+      const row = {
+        title: "Premium course",
+        body: "A course",
+        category: "books",
+        published: "on",
+        price: "5",
+        currency: "USD",
+      };
+      await post("save", row, owner);
+      const admin = await signIn("signup", { email: "review@example.org" });
+      const savePackage = async (data, expected = 200, cookie = admin) => {
+        const r = await fetch(base + "/api/v1/packages", {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        const body = await r.json();
+        assert.equal(r.status, expected, JSON.stringify(body));
+        return body;
+      };
+      await t.test(
+        "Only admins can configure and publish vendor packages",
+        async () => {
+          const dash = "/admin/packages";
+          await checkReturn(dash, account());
+          assert.equal(
+            (await fetch(base + dash, { headers: { cookie: owner } })).status,
+            404,
+          );
+          const initial = (await getProps(dash, admin)).packages;
+          assert.deepEqual(
+            initial.map((p) => p.plan),
+            ["weekly", "monthly", "yearly"],
+          );
+          assert.ok(initial.every((p) => !p.published && p.amount === null));
+          assert.deepEqual((await getProps("/premium", owner)).offers, []);
+          const draft = {
+            ...initial[0],
+            name: "Spotlight",
+            description: "One product for a week",
+          };
+          await savePackage(draft, 403, owner);
+          await savePackage(draft, 403, "");
+          await savePackage({ ...draft, plan: "mode" }, 400);
+          await savePackage({ ...draft, name: " " }, 400);
+          for (const amount of [null, -1, 999, 1000.5, 100000001, "2000"]) {
+            await savePackage({ ...draft, published: true, amount }, 400);
+          }
+          const hidden = await savePackage(draft);
+          assert.doesNotMatch(await get("/sell"), /Spotlight/);
+          assert.deepEqual((await getProps("/premium", owner)).offers, []);
+          await savePackage({ ...draft, amount: 7000 }, 409);
+          const visible = await savePackage({
+            ...hidden,
+            published: true,
+            amount: 6200,
+          });
+          assert.deepEqual((await getProps("/sell")).offers, [visible]);
+          assert.deepEqual((await getProps("/premium", owner)).offers, [
+            visible,
+          ]);
+          assert.match(await get("/sell"), /One product for a week/);
+        },
+      );
+      const manage = await getProps("/premium", owner);
+      const product = manage.products.find((p) => p.title === row.title).id;
+      const go = async (data, cookie = owner, expected = 200) => {
+        const r = await fetch(base + "/api/v1/premium", {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        const body = await r.json();
+        assert.equal(r.status, expected, JSON.stringify(body));
+        return body;
+      };
+      const sub = {
+        action: "subscribe",
+        product,
+        phone: "0771299009",
+        network: "mtn",
+        provider: "momo",
+        plan: "weekly",
+        version: manage.offers[0].version,
+        amount: 6200,
+        requestKey: randomUUID(),
+      };
+      await go(sub, "", 401);
+      await go(sub, buyer, 403);
+      await go({ ...sub, amount: 1 }, owner, 409);
+      const paused = await savePackage({
+        ...manage.offers[0],
+        published: false,
+      });
+      await go({ ...sub, version: paused.version }, owner, 409);
+      const weekly = await savePackage({
+        ...paused,
+        published: true,
+        amount: 5000,
+      });
+      await go(sub, owner, 409);
+      await go({ ...sub, amount: weekly.amount }, owner, 409);
+      sub.amount = weekly.amount;
+      sub.version = weekly.version;
+      const first = await go(sub);
+      assert.equal((await go(sub)).id, first.id);
+      await go({ ...sub, requestKey: randomUUID() }, owner, 409);
+      const sponsored = async (path = "/") =>
+        (await getProps(path)).rows
+          .filter((item) => item.sponsored)
+          .map((item) => item.id);
+      assert.deepEqual(await sponsored(), []);
+      const approve = { action: "simulate", id: first.id, approve: true };
+      await go(approve, buyer, 404);
+      await go(approve);
+      await go(approve);
+      assert.deepEqual(await sponsored(), [product]);
+      await savePackage({ ...weekly, amount: 8100, published: false });
+      const afterPause = await getProps("/premium", owner);
+      assert.deepEqual(afterPause.offers, []);
+      assert.equal(
+        afterPause.current.find((c) => c.id === first.id).amount,
+        5000,
+      );
+      assert.deepEqual(await sponsored("/discover?category=books"), [product]);
+      assert.deepEqual(await sponsored("/discover?currency=UGX"), []);
+      assert.deepEqual(await sponsored("/discover?sort=price"), []);
+      assert.equal(
+        (await getProps("/discover")).rows.filter((p) => p.id === product)
+          .length,
+        1,
+      );
+      assert.match(await get("/"), /Sponsored/);
+      await post("save", { ...row, id: product, published: "" }, owner);
+      assert.deepEqual(await sponsored(), []);
+      await post("save", { ...row, id: product }, owner);
+      const check = () =>
+        db.prepare("SELECT * FROM ak_promotions WHERE id=?").get(first.id);
+      const paid = db
+        .prepare("SELECT paid FROM ak_orders WHERE id=?")
+        .get(first.id).paid;
+      assert.equal(check().paid_until - paid, 7 * 86400000);
+      assert.equal(
+        db
+          .prepare(
+            "SELECT sum(delta) AS n FROM ak_postings WHERE order_id=? AND account='platform'",
+          )
+          .get(first.id).n,
+        5000,
+      );
+      for (const table of ["ak_transfers", "ak_licenses"])
+        assert.equal(
+          db
+            .prepare("SELECT count(*) AS n FROM " + table + " WHERE order_id=?")
+            .get(first.id).n,
+          0,
+        );
+      db.prepare("UPDATE ak_promotions SET paid_until=1 WHERE id=?").run(
+        first.id,
+      );
+      assert.deepEqual(await sponsored(), []);
+      const monthly = await savePackage({
+        plan: "monthly",
+        version: 0,
+        amount: 15000,
+        name: "Featured month",
+        description: "",
+        published: true,
+      });
+      const yearly = await savePackage({
+        plan: "yearly",
+        version: 0,
+        amount: 150000,
+        name: "Annual",
+        description: "",
+        published: true,
+      });
+      const second = await go({
+        ...sub,
+        version: monthly.version,
+        plan: "monthly",
+        amount: 15000,
+        requestKey: randomUUID(),
+      });
+      assert.equal(
+        (await go({ ...approve, id: second.id, approve: false })).status,
+        "failed",
+      );
+      const third = await go({
+        ...sub,
+        provider: "stripe",
+        plan: "yearly",
+        version: yearly.version,
+        amount: 150000,
+        requestKey: randomUUID(),
+      });
+      assert.equal(third.url, "https://checkout.stripe.test/" + third.id);
+      const invoice = {
+        currency: "ugx",
+        status: "paid",
+        amount_paid: 15000000,
+        lines: {
+          data: [{ period: { end: Math.floor(Date.now() / 1000) + 31536000 } }],
+        },
+        parent: {
+          subscription_details: {
+            subscription: "sub_" + third.id,
+            metadata: { app: "akiba-premium", promotion: third.id },
+          },
+        },
+      };
+      await event("invoice.paid", invoice, false);
+      await event("invoice.paid", { ...invoice, amount_paid: 5 });
+      assert.deepEqual(await sponsored(), []);
+      await event("invoice.paid", invoice);
+      assert.deepEqual(await sponsored(), [product]);
+      await savePackage({ ...yearly, amount: 200000, published: false });
+      const renewal = structuredClone(invoice);
+      renewal.lines.data[0].period.end += 31536000;
+      await event("invoice.paid", renewal);
+      await event("invoice.paid", invoice);
+      const cancel = { action: "cancel", id: third.id };
+      await go(cancel, buyer, 404);
+      await go(cancel);
+      const [active] = (await getProps("/premium", owner)).current;
+      assert.equal(active.status, "ending");
+      assert.equal(active.paid_until, renewal.lines.data[0].period.end * 1000);
+      assert.deepEqual(await sponsored(), [product]);
+      await event("customer.subscription.deleted", {
+        id: "sub_" + third.id,
+        metadata: invoice.parent.subscription_details.metadata,
+      });
+      assert.deepEqual(await sponsored(), []);
     },
   );
   await eventTests(t, {

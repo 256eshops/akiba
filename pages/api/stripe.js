@@ -1,3 +1,4 @@
+import { promotionEvent } from "../../lib/promotions";
 import { complete } from "../../lib/payments";
 import Stripe from "stripe";
 import { initialize, query } from "../../lib/db";
@@ -21,6 +22,7 @@ export default async function handler(req, res) {
   }
   await initialize();
   const data = event.data.object;
+  if (await promotionEvent(event.type, data)) return res.status(200).end();
   if (
     [
       "checkout.session.completed",

@@ -1,3 +1,4 @@
+import { manageCard, savePackage, subscribe } from "../../../lib/promotions";
 import { manageCategory } from "../../../lib/category-admin";
 import { storeKey } from "../../../lib/categories";
 import { review, importStatements } from "../../../lib/review";
@@ -108,6 +109,7 @@ export default async function handler(req, res) {
       );
     }
     const user = await member(req);
+    if (action === "packages") return res.json(await savePackage(user, body));
     if (action === "categories")
       return res.json(await manageCategory(user, body));
     if (action === "review") return res.json(await review(user, body));
@@ -128,7 +130,7 @@ export default async function handler(req, res) {
       );
       if (action === "visibility") {
         const changed = await query(
-          "UPDATE products SET published=$1 WHERE owner=$2 AND id=$3 AND id IN (SELECT product FROM ak_listings) AND NOT EXISTS(SELECT 1 FROM ak_orders o JOIN ak_disputes d ON d.order_id=o.id WHERE o.product=$3 AND d.status='upheld') RETURNING id",
+          "UPDATE products SET published=$1 WHERE owner=$2 AND id=$3 AND id IN (SELECT product FROM ak_listings WHERE preview<>'') AND NOT EXISTS(SELECT 1 FROM ak_orders o JOIN ak_disputes d ON d.order_id=o.id WHERE o.product=$3 AND d.status='upheld') RETURNING id",
           body.publish === true ? 1 : 0,
           user.id,
           String(body.id),
@@ -142,6 +144,45 @@ export default async function handler(req, res) {
       );
     }
     const browser = device(req, res);
+    if (action === "premium") {
+      check(user, "Sign in to manage promotions.", 401);
+      if (body.action === "subscribe")
+        return res.json(await subscribe(user, body, browser));
+      const [row] = await query(
+        "SELECT * FROM ak_promotions WHERE id=$1 AND owner=$2",
+        String(body.id),
+        user.id,
+      );
+      check(row, "Subscription unavailable.", 404);
+      if (row.provider === "stripe")
+        return res.json(await manageCard(user, row, body.action));
+      check(["status", "simulate"].includes(body.action), "Unknown action.");
+      const [order] = await query(
+        "SELECT * FROM ak_orders WHERE id=$1 AND stage='promotion' AND owner=$2",
+        row.id,
+        user.id,
+      );
+      check(order, "Payment unavailable.", 404);
+      if (body.action === "simulate")
+        check(
+          paymentMode() === "local" && order.mode === "local",
+          "Simulation unavailable.",
+          403,
+        );
+      await refreshOrder(
+        order,
+        body.action === "simulate"
+          ? body.approve === true
+            ? "COMPLETED"
+            : "FAILED"
+          : undefined,
+      );
+      const [result] = await query(
+        "SELECT status FROM ak_promotions WHERE id=$1",
+        row.id,
+      );
+      return res.json(result);
+    }
     if (action === "checkout") {
       await checkMode();
       const order = await createOrder({ user, browser, body });

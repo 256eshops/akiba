@@ -1,6 +1,6 @@
 import { ugx } from "../lib/market";
 import { useState } from "react";
-import { Categories, ListingAssistant } from "./ListingTools";
+import ProductEditor from "./ProductEditor";
 import { money, unit, total } from "../lib/price";
 import { Cards, Form } from "./Shared";
 function Upload({ p }) {
@@ -55,17 +55,20 @@ export default function Shop({
   archived,
   unavailable,
   messages = [],
+  ...props
 }) {
   const [p = {}] = rows;
-  const [path, setPath] = useState(p.category || "");
   if (view === "products" || view === "wishlists")
     return (
       <>
         <h1>{view === "products" ? "Products" : "Wishlists"}</h1>
         {view === "products" && (
-          <a className="btn" href="/products/new">
-            New USD product
-          </a>
+          <div className="bar">
+            <a className="btn" href="/products/new">
+              New product
+            </a>
+            <a href="/premium">Promote a product →</a>
+          </div>
         )}
         <Cards
           rows={rows}
@@ -77,7 +80,8 @@ export default function Shop({
             <h2>Shared with me</h2>
             {shared.map((p) => (
               <div className="row" key={p.id + p.role}>
-                {p.title} · {p.slug ? ugx(p.price) : money(p.price)} ·{" "}
+                {p.title} ·{" "}
+                {!p.price ? "Free" : p.slug ? ugx(p.price) : money(p.price)} ·{" "}
                 {p.published ? "Published" : "Draft"}
                 {!p.slug && p.role === "editor" && (
                   <a href={"/products/" + p.id + "/edit"}>Edit</a>
@@ -88,85 +92,11 @@ export default function Shop({
         )}
       </>
     );
-  if (view === "edit")
+  if (view === "edit" || view === "create")
     return (
       <>
-        <h1>{p.id ? "Edit product" : "New product"}</h1>
-        <Form
-          className="panel pad"
-          action="save"
-          fields={{ id: p.id }}
-          label="Save product"
-        >
-          <label>
-            Name
-            <input
-              name="title"
-              required
-              maxLength="150"
-              defaultValue={p.title}
-              placeholder="Name"
-            />
-          </label>
-          <label>
-            Product type
-            <select name="kind" defaultValue={p.kind}>
-              <option value="digital">Digital product</option>
-              <option value="ebook">E-book</option>
-              <option value="course">Course or tutorial</option>
-              <option value="membership">Monthly membership</option>
-            </select>
-          </label>
-          <label>
-            Price in USD
-            <input
-              required
-              name="price"
-              type="number"
-              min="0"
-              step=".01"
-              defaultValue={(p.price || 0) / 100}
-            />
-          </label>
-          <Categories value={path} onChange={setPath} />
-          <label>
-            Cover URL
-            <input type="url" name="cover" defaultValue={p.cover} />
-          </label>
-          <label>
-            Description
-            <textarea
-              name="description"
-              defaultValue={p.description}
-              placeholder="Public description"
-            />
-          </label>
-          <ListingAssistant onCategory={setPath} />
-          <label>
-            Versions, one per line
-            <textarea name="variants" defaultValue={p.variants} />
-          </label>
-          <label>
-            Content
-            <textarea
-              name="body"
-              required
-              rows="6"
-              defaultValue={p.body}
-              placeholder="Content delivered after purchase"
-            />
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              name="published"
-              defaultChecked={!!p.published}
-            />{" "}
-            Published
-          </label>
-          <p>Save a draft first to attach a file.</p>
-        </Form>
-        {p.id && <Upload p={p} />}
+        <ProductEditor key={p.id || "new"} product={p} {...props} />
+        {p.id && !p.slug && <Upload p={p} />}
       </>
     );
   if (view === "checkout") {
@@ -197,7 +127,7 @@ export default function Shop({
                   {r.title} {r.variant}
                 </h2>
                 <p>
-                  {money(unit(r))} × {r.qty}{" "}
+                  {unit(r) ? money(unit(r)) : "Free"} × {r.qty}{" "}
                   {r.percent > 0 && " · " + r.percent + "% off"}{" "}
                   {r.kind === "membership" && "per month"}
                 </p>
@@ -246,7 +176,7 @@ export default function Shop({
                 </p>
               ))}
             <div className="panel pad">
-              <h2>Subtotal {money(amount)}</h2>
+              <h2>Subtotal {amount ? money(amount) : "Free"}</h2>
               {!user && p.kind === "membership" ? (
                 <a className="btn" href={login}>
                   Log in to check out

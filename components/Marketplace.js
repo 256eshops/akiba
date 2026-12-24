@@ -80,7 +80,11 @@ export function Header({ user, view, reviewer }) {
       document.removeEventListener("keydown", dismiss);
     };
   }, [expanded]);
-  const create = user ? "/create" : "/signup?next=/create";
+  const create = user
+    ? "/create"
+    : view === "sell"
+      ? "/signup?next=/create"
+      : "/sell";
   const nav = links.map(([href, name, Icon, views]) => (
     <a
       key={name}
@@ -123,9 +127,13 @@ export function Header({ user, view, reviewer }) {
                   {user ? (
                     <>
                       {reviewer && (
-                        <a href="/admin/categories">Manage categories</a>
+                        <>
+                          <a href="/admin/categories">Manage categories</a>
+                          <a href="/admin/packages">Manage packages</a>
+                        </>
                       )}
                       <a href="/dashboard">Creator dashboard</a>
+                      <a href="/premium">Promote a product</a>
                       <a href="/wallet">Mobile Money wallet</a>
                       <a href="/profile">My profile</a>
                       <a href="/settings">Settings</a>
@@ -311,6 +319,7 @@ function CatalogCard({ item, selected, toggle }) {
       >
         <div className="ak-frame">
           <Cover item={item} />
+          {item.sponsored && <span className="ak-sponsored">Sponsored</span>}
           {item.id === "afro-fusion" && (
             <span className="ak-play">
               <Play size={17} fill="white" />
@@ -328,7 +337,9 @@ function CatalogCard({ item, selected, toggle }) {
               ? ugx(item.options[0][2])
               : item.slug
                 ? ugx(item.price)
-                : money(item.price)}
+                : item.price
+                  ? money(item.price)
+                  : "Free"}
             {item.kind === "membership" ? "/mo" : ""}
           </strong>
         </div>
@@ -619,7 +630,9 @@ function Detail({
   const [qty, setQty] = useState(1);
   const price = item.sample
     ? ugx(options[choice][2])
-    : money(item.price * qty) + (item.kind === "membership" ? "/month" : "");
+    : !item.price
+      ? "Free"
+      : money(item.price * qty) + (item.kind === "membership" ? "/month" : "");
   const dialog = useRef(null);
   return (
     <section className={"ak-detail" + (item.sample ? " ak-demo" : "")}>
@@ -715,7 +728,13 @@ function Detail({
                         {name}
                         {info && <small>{info}</small>}
                       </span>
-                      <strong>{item.sample ? ugx(value) : money(value)}</strong>
+                      <strong>
+                        {item.sample
+                          ? ugx(value)
+                          : value
+                            ? money(value)
+                            : "Free"}
+                      </strong>
                     </label>
                   ))}
                 </fieldset>

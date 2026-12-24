@@ -12,6 +12,7 @@ export function Form({ action, fields = {}, label, children, ...props }) {
     </form>
   );
 }
+const manageInWallet = (p) => p.slug && !p.mobile_draft;
 export function Cards({ rows, edit = false, wishlist = false, referrer = "" }) {
   return (
     <div className="cards">
@@ -29,7 +30,7 @@ export function Cards({ rows, edit = false, wishlist = false, referrer = "" }) {
           <a
             className="cover"
             href={
-              p.slug && edit
+              manageInWallet(p) && edit
                 ? "/wallet"
                 : (edit ? "/products/" : "/l/") +
                   p.id +
@@ -51,12 +52,22 @@ export function Cards({ rows, edit = false, wishlist = false, referrer = "" }) {
             <a href={"/creator/" + p.owner}>{p.creator || "View creator"}</a>
             <div className="flex items-center justify-between">
               <span className="price">
-                {p.slug ? ugx(p.price) : money(p.price)}
+                {!p.price ? "Free" : p.slug ? ugx(p.price) : money(p.price)}
                 {p.kind === "membership" ? "/mo" : ""}
               </span>
               {edit && (
-                <a href={p.slug ? "/wallet" : "/products/" + p.id + "/edit"}>
-                  {p.slug ? "Manage" : p.published ? "Edit" : "Edit draft"}
+                <a
+                  href={
+                    manageInWallet(p)
+                      ? "/wallet"
+                      : "/products/" + p.id + "/edit"
+                  }
+                >
+                  {manageInWallet(p)
+                    ? "Manage"
+                    : p.published
+                      ? "Edit"
+                      : "Edit draft"}
                 </a>
               )}
               {!!p.published && (
