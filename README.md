@@ -31,6 +31,8 @@ The [category migration](supabase/migrations/20261223113827_categories.sql) load
 
 With an empty catalog, the marketplace shows six illustrative listings for Scholar, Shamba, Books, Beats, Shots and Build. Open [the house plan](/preview/nansana) to compare packages or [the drum kit](/preview/afro-fusion) to play a 16-second demo. Sample prices are in UGX. The preview dialog never initiates payment and sample bookmarks stay in the current browser.
 
+Create and New product open the same editor. UGX is selected by default. Select USD beside the price for dollar listings and monthly memberships. The editor keeps the amounts separate. A price of zero uses free delivery. Without a linked wallet or an active Mobile Money gateway, sellers can save a paid UGX draft and finish it later from Products. A draft has an empty preview and no payment tiers until publication.
+
 Once a creator publishes, the catalog shows live products. UGX listings use Mobile Money. USD products keep Stripe checkout, carts and memberships. Live bookmarks are linked to the signed-in account. The creator dashboard aggregates daily sales less platform fees in UTC. Check Stripe for actual payouts.
 
 ## Uganda marketplace

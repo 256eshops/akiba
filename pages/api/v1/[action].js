@@ -128,7 +128,7 @@ export default async function handler(req, res) {
       );
       if (action === "visibility") {
         const changed = await query(
-          "UPDATE products SET published=$1 WHERE owner=$2 AND id=$3 AND id IN (SELECT product FROM ak_listings) AND NOT EXISTS(SELECT 1 FROM ak_orders o JOIN ak_disputes d ON d.order_id=o.id WHERE o.product=$3 AND d.status='upheld') RETURNING id",
+          "UPDATE products SET published=$1 WHERE owner=$2 AND id=$3 AND id IN (SELECT product FROM ak_listings WHERE preview<>'') AND NOT EXISTS(SELECT 1 FROM ak_orders o JOIN ak_disputes d ON d.order_id=o.id WHERE o.product=$3 AND d.status='upheld') RETURNING id",
           body.publish === true ? 1 : 0,
           user.id,
           String(body.id),

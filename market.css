@@ -2217,3 +2217,47 @@ div.ak-blank {
     grid-template-columns: 1fr;
   }
 }
+
+.ak-editor .ak-fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.ak-editor fieldset,
+.ak-editor label {
+  min-width: 0;
+}
+.ak-editor .ak-pricing {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.ak-pricing label {
+  flex: 1;
+}
+.ak-editor .ak-currency {
+  display: flex;
+  padding: 4px;
+  background: #eff3ec;
+  border-radius: 12px;
+}
+.ak-editor .ak-currency button {
+  font-size: 14px;
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 9px;
+}
+.ak-editor .ak-currency button[aria-pressed="false"] {
+  color: var(--green);
+  background: transparent;
+}
+.ak-editor .ak-currency button[aria-pressed="false"]:hover {
+  background: #deeadf;
+}
+.ak-editor small {
+  color: var(--muted);
+}
+.ak-pricing + small {
+  margin-top: -8px;
+}

@@ -136,7 +136,7 @@ export default function Business({
         <div className="bar">
           <h1>{view === "dashboard" ? "Creator dashboard" : "Sales"}</h1>
           <a className="btn" href="/products/new">
-            New USD product
+            New product
           </a>
         </div>
         {view === "dashboard" && (
@@ -148,7 +148,6 @@ export default function Business({
               </strong>{" "}
               →
             </a>
-            <a href="/create">Publish in UGX</a>
           </div>
         )}
         <div className="ak-stats">

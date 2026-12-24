@@ -1,5 +1,3 @@
-import { useCategories } from "./CategoryContext";
-import { Categories, ListingAssistant } from "./ListingTools";
 import { storeKey } from "../lib/categories";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@openuidev/react-ui/Button";
@@ -16,7 +14,6 @@ import { ugx } from "../lib/market";
 import {
   tiers,
   networks,
-  languages,
   depositFor,
   sharePath,
   chunkBytes,
@@ -142,7 +139,7 @@ export function Phone({ fixed }) {
     </div>
   );
 }
-function Connect({ mode }) {
+export function Connect({ mode, onLinked }) {
   const [sent, setSent] = useState(null),
     { run, error, busy } = useAction();
   function submit(e) {
@@ -155,7 +152,8 @@ function Connect({ mode }) {
           network: sent.network,
           action: "verify",
         });
-        location.reload();
+        if (onLinked) onLinked();
+        else location.reload();
       } else
         setSent({
           ...(await api("wallet", { ...data, action: "request" })),
@@ -357,192 +355,34 @@ async function upload(file, setProgress, voice = false) {
   await api("upload", { action: "finish", id });
   return id;
 }
-function Publish({ origin, stores }) {
-  const { categoryName } = useCategories();
-  const [path, setPath] = useState(stores[0]),
-    [category, setStore] = useState(stores[0]),
-    [progress, setProgress] = useState(""),
-    [done, setDone] = useState(null);
-  const build = category === "build",
-    options = build ? tiers : [["Full access", "", 10000]];
-  const { run, error, busy } = useAction();
-  function submit(e) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    run(async () => {
-      try {
-        const body = {
-          store: category,
-          category: data.get("category"),
-          options: [],
-          installments: data.has("installments"),
-        };
-        for (const k of ["title", "description", "site", "language", "cover"])
-          body[k] = data.get(k);
-        for (const i of options.keys())
-          body.options.push({
-            price: Number(data.get("price" + i)),
-            asset: await upload(data.get("file" + i), setProgress),
-          });
-        if (data.get("voice").size)
-          body.voice = await upload(data.get("voice"), setProgress, true);
-        const { path } = await api("publish", body);
-        setDone({ title: body.title, path });
-      } finally {
-        setProgress("");
-      }
+export async function publishProduct(data, setProgress) {
+  const store = data.get("store");
+  const body = {
+    store,
+    draftId: data.get("id") || undefined,
+    options: [],
+    installments: data.has("installments"),
+  };
+  for (const k of [
+    "title",
+    "kind",
+    "category",
+    "description",
+    "site",
+    "language",
+    "cover",
+    "currency",
+  ])
+    body[k] = data.get(k);
+  const count = store === "build" ? tiers.length : 1;
+  for (let i = 0; i < count; i++)
+    body.options.push({
+      price: Number(data.get(i ? "price" + i : "price")),
+      asset: await upload(data.get("file" + i), setProgress),
     });
-  }
-  if (!stores.length) return <p>New Mobile Money listings are paused.</p>;
-  if (done)
-    return (
-      <div className="ug-card ug-stack">
-        <ShieldCheck />
-        <h2>Your product is live</h2>
-        <a href={done.path}>{origin + done.path}</a>
-        <Share origin={origin} {...done} />
-        <a className="ug-link" href="/wallet">
-          Go to wallet
-        </a>
-      </div>
-    );
-  return (
-    <form className="ug-stack" onSubmit={submit}>
-      <section className="ug-card ug-stack">
-        <div className="ug-fields">
-          <label>
-            Delivery store
-            <select
-              value={category}
-              onChange={(e) => {
-                setStore(e.target.value);
-                if (path === category) setPath(e.target.value);
-              }}
-            >
-              {stores.map((k) => (
-                <option value={k} key={k}>
-                  {categoryName(k)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Language
-            <select name="language">
-              {languages.map((l) => (
-                <option key={l}>{l}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <small>
-          Your store sets file and package rules. Choose the marketplace
-          category separately.
-        </small>
-        <Categories value={path} onChange={setPath} required />
-        <label>
-          Product title
-          <input
-            name="title"
-            required
-            maxLength={150}
-            placeholder={
-              build
-                ? "Nansana three-bedroom house plan"
-                : "Makerere computer science study guide"
-            }
-          />
-        </label>
-        <label>
-          Description
-          <textarea
-            name="description"
-            required
-            rows={3}
-            maxLength={4000}
-            placeholder="What will the buyer receive?"
-          />
-        </label>
-        <ListingAssistant key={category} onCategory={setPath} />
-        <label>
-          Cover image URL (optional)
-          <input type="url" name="cover" placeholder="https://" />
-        </label>
-        <label>
-          Public voice introduction (optional, 60 seconds, 2 MiB)
-          <input name="voice" type="file" accept="audio/*" capture="user" />
-        </label>
-      </section>
-      {build && (
-        <div className="ug-card ug-stack">
-          <label>
-            Site license terms
-            <input
-              name="site"
-              maxLength={150}
-              required
-              defaultValue="Single-site construction license"
-            />
-          </label>
-          <label className="ug-check">
-            <input type="checkbox" name="installments" />
-            Offer a 30% Premium deposit for the first Basic plan page. Release
-            the complete package after the remaining 70%.
-          </label>
-        </div>
-      )}
-      <p>
-        Up to 100 MiB per file.{" "}
-        {build
-          ? "All public plan previews are blurred."
-          : "Up to two PDF pages are public. The last page stays locked."}{" "}
-        {category === "scholar" && "Suggested range · UGX 5,000–25,000."}
-      </p>
-      {options.map(([label, desc, price], i) => (
-        <fieldset className="ug-card ug-stack" key={category + i}>
-          <legend>{label}</legend>
-          {desc && <span>{desc}</span>}
-          <label>
-            File
-            <input
-              type="file"
-              required
-              name={"file" + i}
-              accept={
-                category === "scholar" || (build && !i)
-                  ? ".pdf"
-                  : build
-                    ? i === 1
-                      ? ".pdf,.zip"
-                      : ".zip"
-                    : ".pdf,.zip,image/*,audio/*"
-              }
-            />
-          </label>
-          <label>
-            Price in UGX
-            <input
-              name={"price" + i}
-              type="number"
-              min="1000"
-              max="100000000"
-              defaultValue={price}
-              required
-            />
-          </label>
-        </fieldset>
-      ))}
-      <label className="ug-check">
-        <input type="checkbox" required />I own the rights to sell these files
-        and can provide the listed services.
-      </label>
-      {error}
-      <span role="status">{progress}</span>
-      <Button type="submit" disabled={busy}>
-        Publish and get share link
-      </Button>
-    </form>
-  );
+  if (data.get("voice").size)
+    body.voice = await upload(data.get("voice"), setProgress, true);
+  return api("publish", body);
 }
 
 export function Preview({ item, mobile }) {
@@ -899,51 +739,11 @@ function Purchase({ order: o }) {
 export default function Uganda(props) {
   const { view, wallet, rows, user } = props;
   if (view === "review") return <Review {...props} />;
-  if (view === "create" && !wallet && props.mode === "disabled")
-    return (
-      <section className="ug-page ug-stack">
-        <h1>What would you like to create?</h1>
-        <p>
-          Mobile Money is unavailable. You can still publish for free without a
-          wallet.
-        </p>
-        <div className="ug-card ug-stack">
-          <BookOpen aria-hidden="true" />
-          <h2>Digital product</h2>
-          <p>
-            Share a download, e-book or course. Leave the price at zero for free
-            access.
-          </p>
-          <a className="ug-link" href="/products/new">
-            Create a product →
-          </a>
-        </div>
-        <div className="ug-card ug-stack">
-          <h2>Event</h2>
-          <p>Offer free admission and check guests in with QR tickets.</p>
-          <a className="ug-link" href="/events/new">
-            Create an event →
-          </a>
-        </div>
-      </section>
-    );
   return (
     <section className="ug-page ug-stack">
       <div className="ug-row">
-        <h1>
-          {
-            {
-              create: "Sell in Uganda",
-              vault: "My vault",
-              wallet: "My wallet",
-            }[view]
-          }
-        </h1>
-        {view === "create" ? (
-          <a href="/products/new" className="ug-link">
-            Create a USD product
-          </a>
-        ) : view === "vault" ? (
+        <h1>{view === "vault" ? "My vault" : "My wallet"}</h1>
+        {view === "vault" ? (
           <a href="/library" className="ug-link">
             USD orders & library
           </a>
@@ -953,11 +753,7 @@ export default function Uganda(props) {
           </a>
         )}
       </div>
-      {view === "create" ? (
-        <a className="ug-link" href="/events/new">
-          Organizing an event? Sell tickets →
-        </a>
-      ) : view === "vault" ? (
+      {view === "vault" ? (
         <a className="ug-link" href="/events/tickets">
           My event tickets →
         </a>
@@ -995,8 +791,6 @@ export default function Uganda(props) {
         </>
       ) : !wallet ? (
         <Connect {...props} />
-      ) : view === "create" ? (
-        <Publish {...props} />
       ) : (
         <Earnings {...props} />
       )}

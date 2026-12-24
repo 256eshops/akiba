@@ -328,7 +328,9 @@ function CatalogCard({ item, selected, toggle }) {
               ? ugx(item.options[0][2])
               : item.slug
                 ? ugx(item.price)
-                : money(item.price)}
+                : item.price
+                  ? money(item.price)
+                  : "Free"}
             {item.kind === "membership" ? "/mo" : ""}
           </strong>
         </div>
@@ -619,7 +621,9 @@ function Detail({
   const [qty, setQty] = useState(1);
   const price = item.sample
     ? ugx(options[choice][2])
-    : money(item.price * qty) + (item.kind === "membership" ? "/month" : "");
+    : !item.price
+      ? "Free"
+      : money(item.price * qty) + (item.kind === "membership" ? "/month" : "");
   const dialog = useRef(null);
   return (
     <section className={"ak-detail" + (item.sample ? " ak-demo" : "")}>
@@ -715,7 +719,13 @@ function Detail({
                         {name}
                         {info && <small>{info}</small>}
                       </span>
-                      <strong>{item.sample ? ugx(value) : money(value)}</strong>
+                      <strong>
+                        {item.sample
+                          ? ugx(value)
+                          : value
+                            ? money(value)
+                            : "Free"}
+                      </strong>
                     </label>
                   ))}
                 </fieldset>

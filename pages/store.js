@@ -11,7 +11,7 @@ export async function getServerSideProps(ctx) {
 }
 const menu = [
   ["UGX wallet", "/wallet"],
-  ["Publish in UGX", "/create"],
+  ["New product", "/products/new"],
   ["Dashboard", "/dashboard"],
   ["Events", "/events/manage"],
   ["Products", "/products"],
@@ -46,7 +46,6 @@ export default function Store(props) {
   if (
     [
       "review",
-      "create",
       "wallet",
       "vault",
       "home",
@@ -61,7 +60,7 @@ export default function Store(props) {
         <StoreHead {...props} title={rowsTitle(props)} />
         <Header {...{ view, user }} reviewer={props.reviewer} />
         <main className="ak-wrap">
-          {["review", "create", "wallet", "vault"].includes(view) ? (
+          {["review", "wallet", "vault"].includes(view) ? (
             <Uganda {...props} />
           ) : (
             <Marketplace {...props} />
@@ -81,6 +80,7 @@ export default function Store(props) {
   const shop = [
     "products",
     "edit",
+    "create",
     "checkout",
     "library",
     "wishlists",

@@ -471,10 +471,18 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         .getSetCookie()
         .find((c) => c.startsWith("session="))
         .split(";")[0];
-      assert.match(await get("/create", cookie), /href="\/products\/new"/);
-      const edit = await get("/products/new", cookie);
-      assert.match(edit, /Listing assistant/);
-      assert.match(edit, /value="3d"/);
+      for (const path of ["/create", "/products/new"]) {
+        const edit = await get(path, cookie);
+        assert.match(edit, /Listing assistant/);
+        assert.match(edit, /value="3d"/);
+        assert.match(edit, /href="\/events\/new"/);
+        assert.match(edit, /aria-pressed="true"[^>]*>UGX<\/button>/);
+        assert.match(edit, /aria-pressed="false"[^>]*>USD<\/button>/);
+        assert.match(
+          edit,
+          /step="1"[^>]*name="price"|name="price"[^>]*step="1"/,
+        );
+      }
     },
   );
 
@@ -545,10 +553,29 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     category: "shots",
     body: "Private tutorial",
   };
-  await post("save", product, owner);
+  await t.test("A shilling price cannot reach dollar checkout", async () => {
+    await post(
+      "save",
+      { ...product, currency: "UGX", price: "15000", published: "on" },
+      owner,
+      400,
+    );
+    await post("save", { ...product, currency: "EUR" }, owner, 400);
+    await post(
+      "save",
+      { ...product, currency: "USD", price: "12.505" },
+      owner,
+      400,
+    );
+  });
+  await post("save", { ...product, currency: "USD" }, owner);
   const id = (await get("/products", owner)).match(
     /products\/([a-f0-9-]{36})/,
   )[1];
+  const editor = await get("/products/" + id + "/edit", owner);
+  assert.match(editor, /value="12.5"/);
+  assert.match(editor, /name="currency" value="USD"/);
+  assert.doesNotMatch(editor, /aria-label="Currency"/);
   assert.doesNotMatch(await get("/discover"), /Watercolour/);
   await post("save", { ...product, id, published: "on" }, owner);
   checkShare(
@@ -1137,6 +1164,29 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       }
       await get("/wallet", owner);
       await get("/create", owner);
+      const draft = {
+        currency: "UGX",
+        title: "Shilling draft",
+        category: "scholar",
+        price: "12500",
+        kind: "ebook",
+      };
+      await post("save", { ...draft, price: "12500.01" }, owner, 400);
+      await post("save", { ...draft, price: "999" }, owner, 400);
+      await post("save", draft, owner);
+      const item = (await getProps("/products", owner)).rows.find(
+        (r) => r.title === draft.title,
+      );
+      assert.equal(item.price, 12500);
+      assert.equal(item.mobile_draft, 1);
+      assert.equal(item.published, 0);
+      assert.doesNotMatch(await get("/discover"), /Shilling draft/);
+      const draftId = item.id;
+      await post("save", { ...draft, id: draftId }, buyer, 403);
+      await post("save", { ...draft, id: draftId, price: "15000" }, owner);
+      const draftEditor = await get("/products/" + draftId + "/edit", owner);
+      assert.match(draftEditor, /value="15000"/);
+      assert.match(draftEditor, /name="currency" value="UGX"/);
       async function link(cookie, handle, phone) {
         const data = { handle, phone, name: handle, network: "mtn" };
         const { testCode } = await (
@@ -1197,13 +1247,43 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
             options,
             voice,
             language: "Luganda",
+            currency: "UGX",
             title: "Makerere " + category,
             installments: true,
           })
         ).json();
-      const scholar = await listing("scholar/study-guides", [
-        { asset, price: 15000 },
-      ]);
+      for (const invalid of [
+        { currency: "USD" },
+        { kind: "membership" },
+        { options: [{ asset, price: 1000.5 }] },
+      ])
+        await api(
+          "publish",
+          {
+            title: "Invalid price or type",
+            category: "scholar",
+            language: "English",
+            options: [{ asset, price: 15000 }],
+            ...invalid,
+          },
+          owner,
+          400,
+        );
+      await api("visibility", { id: draftId, publish: true }, owner, 404);
+      const complete = {
+        draftId,
+        kind: "ebook",
+        currency: "UGX",
+        category: "scholar/study-guides",
+        options: [{ asset, price: 15000 }],
+        voice,
+        language: "Luganda",
+        title: "Makerere scholar/study-guides",
+      };
+      const scholar = await (await api("publish", complete)).json();
+      assert.equal(scholar.id, draftId);
+      await api("publish", complete, owner, 403);
+      await post("save", { ...draft, id: draftId }, owner, 403);
       const page = await fetch(base + scholar.path);
       assert.equal(page.status, 200);
       const guest = page.headers.get("set-cookie").split(";")[0];
