@@ -15,6 +15,7 @@ const menu = [
   ["Dashboard", "/dashboard"],
   ["Events", "/events/manage"],
   ["Products", "/products"],
+  ["Promote a product", "/premium"],
   ["Customers", "/customers"],
   ["Sales", "/dashboard/sales"],
   ["Payouts", "/payouts"],

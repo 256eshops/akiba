@@ -2261,3 +2261,126 @@ div.ak-blank {
 .ak-pricing + small {
   margin-top: -8px;
 }
+
+.ak-selling {
+  max-width: 960px;
+  padding-block: clamp(28px, 5vw, 60px);
+  overflow-wrap: anywhere;
+}
+.ak-selling h1 {
+  font-size: clamp(32px, 5vw, 52px);
+  line-height: 1.1;
+  margin-bottom: 12px;
+}
+.ak-selling > p {
+  font-size: 17px;
+  color: #465c50;
+  max-width: 630px;
+}
+.ak-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 30px auto;
+}
+.ak-offers section {
+  padding: clamp(20px, 4vw, 35px);
+  background: white;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+.ak-offers section.ak-standard {
+  background: #e9f5e9;
+  border-color: #c7e1cf;
+}
+.ak-selling h2 {
+  font-size: 26px;
+}
+.ak-kicker, .ak-selling li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ak-kicker {
+  font-weight: 700;
+  color: var(--green);
+}
+.ak-selling li {
+  margin-bottom: 14px;
+}
+.ak-selling li svg {
+  color: var(--green);
+  width: 18px;
+}
+.ak-selling a:not(.ak-cta) {
+  color: var(--green);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ak-selling .ak-cta {
+  justify-content: center;
+  min-height: 48px;
+}
+.ak-offers .ak-cta {
+  margin-top: auto;
+}
+.ak-plan-line {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ak-plan-line span, .ak-plans span {
+  text-transform: capitalize;
+}
+.ak-premium {
+  max-width: 660px;
+}
+.ak-premium > * + * {
+  margin-top: 20px;
+}
+.ak-premium .ak-plans label {
+  cursor: pointer;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  margin-top: 10px;
+  padding: 15px;
+  border-radius: 12px;
+}
+.ak-plans label:has(:checked) {
+  border-color: var(--green);
+  background: #edf7ee;
+}
+.ak-plans input {
+  accent-color: var(--green);
+}
+.ak-sponsored {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  background: #103f2ef2;
+  color: white;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 650;
+}
+@media (max-width: 660px) {
+  .ak-offers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ak-premium .ak-plans label {
+    padding: 12px 9px;
+    gap: 6px;
+    font-size: 14px;
+  }
+}

@@ -63,9 +63,12 @@ export default function Shop({
       <>
         <h1>{view === "products" ? "Products" : "Wishlists"}</h1>
         {view === "products" && (
-          <a className="btn" href="/products/new">
-            New product
-          </a>
+          <div className="bar">
+            <a className="btn" href="/products/new">
+              New product
+            </a>
+            <a href="/premium">Promote a product →</a>
+          </div>
         )}
         <Cards
           rows={rows}

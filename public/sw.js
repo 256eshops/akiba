@@ -2,7 +2,12 @@
 const version = "akiba-shell-v1",
   files = ["/offline.html", "/offline.js", "/images/akiba.svg"];
 self.addEventListener("install", (event) =>
-  event.waitUntil(caches.open(version).then((c) => c.addAll(files))),
+  event.waitUntil(
+    caches
+      .open(version)
+      .then((c) => c.addAll(files))
+      .then(() => self.skipWaiting()),
+  ),
 );
 self.addEventListener("activate", (event) =>
   event.waitUntil(
@@ -22,7 +27,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(url.pathname).then((r) => r || fetch(request)),
     );
-  else if (request.mode === "navigate" && !url.pathname.startsWith("/api/"))
+  // Auth navigations redirect off-site. Let the browser handle them directly.
+  else if (
+    request.mode === "navigate" &&
+    !url.pathname.startsWith("/api/") &&
+    !["/login", "/signup"].includes(url.pathname)
+  )
     event.respondWith(
       fetch(request).catch(() => caches.match("/offline.html")),
     );

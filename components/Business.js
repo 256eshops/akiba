@@ -138,6 +138,7 @@ export default function Business({
           <a className="btn" href="/products/new">
             New product
           </a>
+          <a href="/premium">Promote a product →</a>
         </div>
         {view === "dashboard" && (
           <div className="panel pad">

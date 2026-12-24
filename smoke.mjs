@@ -167,6 +167,8 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     [
       "--require",
       "./tests/workos-fixture.cjs",
+      "--import",
+      "./tests/premium-fixture.mjs",
       "node_modules/next/dist/bin/next",
       "start",
       "-H",
@@ -463,7 +465,8 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     "Start selling resumes at Create and opens the product editor",
     async () => {
       const home = await get("/");
-      assert.match(home, /href="\/signup\?next=\/create"/);
+      assert.match(home, /href="\/sell"/);
+      assert.match(await get("/sell"), /href="\/signup\?next=\/create"/);
       const callback = await begin("signup", { ...account(), next: "/create" });
       const response = await callback();
       assert.equal(response.headers.get("location"), "/create");
@@ -500,6 +503,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     async () => {
       const credentials = account();
       for (const path of [
+        "/premium",
         "/products/new",
         "/products",
         "/library",
@@ -1503,6 +1507,148 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       await api("visibility", { id: plan.id, publish: true }, owner, 404);
       db.prepare("UPDATE ak_licenses SET revoked=1").run();
       await api("file?id=" + sale, null, guest, 403);
+    },
+  );
+  await t.test(
+    "Premium charges the seller separately and rotates only active listings",
+    async () => {
+      const row = {
+        title: "Premium course",
+        body: "A course",
+        category: "books",
+        published: "on",
+        price: "5",
+        currency: "USD",
+      };
+      await post("save", row, owner);
+      const manage = await getProps("/premium", owner);
+      const product = manage.products.find((p) => p.title === row.title).id;
+      const go = async (data, cookie = owner, expected = 200) => {
+        const r = await fetch(base + "/api/v1/premium", {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        const body = await r.json();
+        assert.equal(r.status, expected, JSON.stringify(body));
+        return body;
+      };
+      const sub = {
+        action: "subscribe",
+        product,
+        phone: "0771299009",
+        network: "mtn",
+        provider: "momo",
+        plan: "weekly",
+        amount: 5000,
+        requestKey: randomUUID(),
+      };
+      await go(sub, "", 401);
+      await go(sub, buyer, 403);
+      await go({ ...sub, amount: 1 }, owner, 409);
+      const first = await go(sub);
+      assert.equal((await go(sub)).id, first.id);
+      await go({ ...sub, requestKey: randomUUID() }, owner, 409);
+      const sponsored = async (path = "/") =>
+        (await getProps(path)).rows
+          .filter((item) => item.sponsored)
+          .map((item) => item.id);
+      assert.deepEqual(await sponsored(), []);
+      const approve = { action: "simulate", id: first.id, approve: true };
+      await go(approve, buyer, 404);
+      await go(approve);
+      await go(approve);
+      assert.deepEqual(await sponsored(), [product]);
+      assert.deepEqual(await sponsored("/discover?category=books"), [product]);
+      assert.deepEqual(await sponsored("/discover?currency=UGX"), []);
+      assert.deepEqual(await sponsored("/discover?sort=price"), []);
+      assert.equal(
+        (await getProps("/discover")).rows.filter((p) => p.id === product)
+          .length,
+        1,
+      );
+      assert.match(await get("/"), /Sponsored/);
+      await post("save", { ...row, id: product, published: "" }, owner);
+      assert.deepEqual(await sponsored(), []);
+      await post("save", { ...row, id: product }, owner);
+      const check = () =>
+        db.prepare("SELECT * FROM ak_promotions WHERE id=?").get(first.id);
+      const paid = db
+        .prepare("SELECT paid FROM ak_orders WHERE id=?")
+        .get(first.id).paid;
+      assert.equal(check().paid_until - paid, 7 * 86400000);
+      assert.equal(
+        db
+          .prepare(
+            "SELECT sum(delta) AS n FROM ak_postings WHERE order_id=? AND account='platform'",
+          )
+          .get(first.id).n,
+        5000,
+      );
+      for (const table of ["ak_transfers", "ak_licenses"])
+        assert.equal(
+          db
+            .prepare("SELECT count(*) AS n FROM " + table + " WHERE order_id=?")
+            .get(first.id).n,
+          0,
+        );
+      db.prepare("UPDATE ak_promotions SET paid_until=1 WHERE id=?").run(
+        first.id,
+      );
+      assert.deepEqual(await sponsored(), []);
+      const second = await go({
+        ...sub,
+        plan: "monthly",
+        amount: 15000,
+        requestKey: randomUUID(),
+      });
+      assert.equal(
+        (await go({ ...approve, id: second.id, approve: false })).status,
+        "failed",
+      );
+      const third = await go({
+        ...sub,
+        provider: "stripe",
+        plan: "yearly",
+        amount: 150000,
+        requestKey: randomUUID(),
+      });
+      assert.equal(third.url, "https://checkout.stripe.test/" + third.id);
+      const invoice = {
+        currency: "ugx",
+        status: "paid",
+        amount_paid: 15000000,
+        lines: {
+          data: [{ period: { end: Math.floor(Date.now() / 1000) + 31536000 } }],
+        },
+        parent: {
+          subscription_details: {
+            subscription: "sub_" + third.id,
+            metadata: { app: "akiba-premium", promotion: third.id },
+          },
+        },
+      };
+      await event("invoice.paid", invoice, false);
+      await event("invoice.paid", { ...invoice, amount_paid: 5 });
+      assert.deepEqual(await sponsored(), []);
+      await event("invoice.paid", invoice);
+      assert.deepEqual(await sponsored(), [product]);
+      const renewal = structuredClone(invoice);
+      renewal.lines.data[0].period.end += 31536000;
+      await event("invoice.paid", renewal);
+      await event("invoice.paid", invoice);
+      const cancel = { action: "cancel", id: third.id };
+      await go(cancel, buyer, 404);
+      await go(cancel);
+      const [active] = (await getProps("/premium", owner)).current;
+      assert.equal(active.status, "ending");
+      assert.equal(active.paid_until, renewal.lines.data[0].period.end * 1000);
+      assert.deepEqual(await sponsored(), [product]);
+      await event("customer.subscription.deleted", {
+        id: "sub_" + third.id,
+        metadata: invoice.parent.subscription_details.metadata,
+      });
+      assert.deepEqual(await sponsored(), []);
     },
   );
   await eventTests(t, {
