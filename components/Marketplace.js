@@ -84,7 +84,7 @@ export function Header({ user, view, reviewer }) {
   const create = user
     ? "/create"
     : view === "sell"
-      ? "/signup?next=/create"
+      ? "/login?next=/create"
       : "/sell";
   const nav = links.map(([href, name, Icon, views]) => (
     <a
@@ -144,7 +144,13 @@ export function Header({ user, view, reviewer }) {
                   ) : (
                     <>
                       <a href="/login">Log in</a>
-                      <a href="/signup">Create account</a>
+                      <a
+                        href={
+                          view === "sell" ? "/login?next=/create" : "/signup"
+                        }
+                      >
+                        Create account
+                      </a>
                     </>
                   )}
                   <a href="/earn">Earn with referrals</a>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@openuidev/react-ui/Button";
 import { kindLabels, storeKey } from "../lib/categories";
 import { ugx } from "../lib/market";
@@ -6,13 +6,66 @@ import { suggestions } from "../lib/listing-assistant";
 import { tiers, languages, split } from "../lib/uganda";
 import { useCategories } from "./CategoryContext";
 import { Categories, ListingAssistant } from "./ListingTools";
-import { Connect, publishProduct, Share, useAction } from "./Uganda";
+import { Connect, saveProduct, Share, useAction } from "./Uganda";
 import { Form } from "./Shared";
 
-function Delivery({ stores, store, setStore, referrals }) {
+function Cover({ initial = "" }) {
+  const [url, setUrl] = useState(initial || "");
+  const [preview, setPreview] = useState("");
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  const local = url.startsWith("/api/product-cover?id=");
+  return (
+    <div className="ak-upload">
+      <label>
+        Cover image (optional)
+        <input
+          name="coverFile"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+          onChange={(e) =>
+            setPreview(
+              e.target.files[0] ? URL.createObjectURL(e.target.files[0]) : "",
+            )
+          }
+        />
+      </label>
+      <small>Public image · JPG, PNG or WebP up to 10 MiB</small>
+      {(preview || local) && <img src={preview || url} alt="Cover preview" />}
+      {!preview && local && (
+        <button className="ug-link" type="button" onClick={() => setUrl("")}>
+          Remove cover
+        </button>
+      )}
+      {local ? (
+        <input type="hidden" name="cover" value={url} />
+      ) : (
+        <details hidden={!!preview}>
+          <summary>Use a cover URL instead</summary>
+          <input
+            aria-label="Cover URL"
+            type="url"
+            name="cover"
+            value={url}
+            disabled={!!preview}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://…"
+          />
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Delivery({ stores, store, setStore, product, canPublish }) {
+  const { referrals = true, draftFiles = {} } = product;
   const { categoryName } = useCategories();
   const build = store === "build";
-  const options = build ? tiers : [["Full access", ""]];
+  const options = build ? tiers : [];
   return (
     <>
       <details className="ak-listing-options">
@@ -36,7 +89,10 @@ function Delivery({ stores, store, setStore, referrals }) {
           </label>
           <label>
             Language
-            <select name="language">
+            <select
+              name="language"
+              defaultValue={product.language || languages[0]}
+            >
               {languages.map((l) => (
                 <option key={l}>{l}</option>
               ))}
@@ -45,7 +101,19 @@ function Delivery({ stores, store, setStore, referrals }) {
         </div>
         <label>
           Voice introduction (optional, 60 seconds, 2 MiB)
-          <input name="voice" type="file" accept="audio/*" capture="user" />
+          <input
+            name="voice"
+            type="file"
+            accept="audio/*,.mp3,.m4a,.wav,.ogg"
+          />
+          {product.voice && (
+            <>
+              <small>
+                Voice introduction saved. Choose a file to replace it.
+              </small>
+              <input type="hidden" name="voiceAsset" value={product.voice} />
+            </>
+          )}
         </label>
       </details>
       {build && (
@@ -56,18 +124,21 @@ function Delivery({ stores, store, setStore, referrals }) {
               name="site"
               maxLength={150}
               required
-              defaultValue="Single-site construction license"
+              defaultValue={product.site || "Single-site construction license"}
             />
           </label>
           <label className="ug-check">
-            <input type="checkbox" name="installments" />
+            <input
+              type="checkbox"
+              name="installments"
+              defaultChecked={!!product.installments}
+            />
             Offer a 30% Premium deposit for the first Basic plan page. Release
             the complete package after the remaining 70%.
           </label>
         </>
       )}
       <small>
-        Up to 100 MiB per file.{" "}
         {build
           ? "All public plan previews are blurred."
           : "Up to two PDF pages are public. The last page stays locked."}
@@ -80,37 +151,43 @@ function Delivery({ stores, store, setStore, referrals }) {
               {label} · {desc}
             </legend>
           )}
-          <label>
-            {store === "scholar" || (build && !i)
-              ? "Product file (PDF)"
-              : "Product file"}
-            <input
-              type="file"
-              required
-              name={"file" + i}
-              accept={
-                store === "scholar" || (build && !i)
-                  ? ".pdf"
-                  : build
-                    ? i === 1
-                      ? ".pdf,.zip"
-                      : ".zip"
-                    : ".pdf,.zip,image/*,audio/*"
-              }
-            />
-          </label>
           {i > 0 && (
-            <label>
-              {label} price in UGX
-              <input
-                name={"price" + i}
-                type="number"
-                min="1000"
-                max="100000000"
-                defaultValue={price}
-                required
-              />
-            </label>
+            <>
+              <label>
+                {label} file from device
+                {draftFiles[label] && (
+                  <small>
+                    Saved · {draftFiles[label].filename}
+                    <input
+                      type="hidden"
+                      name={"asset" + i}
+                      value={draftFiles[label].asset}
+                    />
+                  </small>
+                )}
+                <input
+                  name={"file" + i}
+                  type="file"
+                  required={canPublish && !draftFiles[label]}
+                  accept={
+                    i === 1
+                      ? ".pdf,.zip,application/pdf,application/zip"
+                      : ".zip,application/zip"
+                  }
+                />
+              </label>
+              <label>
+                {label} price in UGX
+                <input
+                  name={"price" + i}
+                  type="number"
+                  min="1000"
+                  max="100000000"
+                  defaultValue={draftFiles[label]?.amount ?? price}
+                  required
+                />
+              </label>
+            </>
           )}
         </fieldset>
       ))}
@@ -118,10 +195,12 @@ function Delivery({ stores, store, setStore, referrals }) {
         <input name="referrals" type="checkbox" defaultChecked={referrals} />{" "}
         Allow affiliates to promote this product
       </label>
-      <label className="ug-check">
-        <input type="checkbox" required />I own the rights to sell these files
-        and can provide the listed services.
-      </label>
+      {canPublish && (
+        <label className="ug-check">
+          <input type="checkbox" required />I own the rights to sell these files
+          and can provide the listed services.
+        </label>
+      )}
     </>
   );
 }
@@ -143,7 +222,11 @@ export default function ProductEditor({
     USD: p.slug ? "0" : String((p.price || 0) / 100),
   });
   const [kind, setKind] = useState(p.kind || "digital");
-  const [selectedStore, setStore] = useState("");
+  const [selectedStore, setStore] = useState(
+    stores.includes(p.store_key) ? p.store_key : "",
+  );
+  const [selectedFile, setSelectedFile] = useState(false);
+  const savedFile = p.draftFiles?.Basic;
   const [linked, setLinked] = useState(!!wallet);
   const [progress, setProgress] = useState("");
   const [done, setDone] = useState(null);
@@ -161,23 +244,26 @@ export default function ProductEditor({
     mode === "disabled" || !stores.length || wallet?.suspended;
   const canPublish = mobile && linked && !unavailable;
   const membership = kind === "membership";
-  function publish(e) {
-    if (e.nativeEvent.submitter?.name === "saveDraft") {
-      const fields = e.currentTarget.elements;
-      for (const k of ["title", "price", "cover"])
-        if (!fields.namedItem(k).reportValidity()) {
-          e.preventDefault();
-          break;
-        }
-      return;
-    }
+  function save(e) {
     e.preventDefault();
-    if (!linked || unavailable || busy) return;
-    const data = new FormData(e.currentTarget);
+    if (busy) return;
+    const form = e.currentTarget;
+    const publish = canPublish && e.nativeEvent.submitter?.name !== "saveDraft";
+    if (!publish) {
+      for (const name of ["title", "price", "cover"]) {
+        const input = form.elements.namedItem(name);
+        if (input && !input.reportValidity()) return;
+      }
+    }
+    const data = new FormData(form);
     run(async () => {
       try {
-        const { path } = await publishProduct(data, setProgress);
-        setDone({ title: data.get("title"), path });
+        const result = await saveProduct(data, setProgress, {
+          mobile,
+          publish,
+        });
+        if (result?.path)
+          setDone({ title: data.get("title"), path: result.path });
       } finally {
         setProgress("");
       }
@@ -209,7 +295,7 @@ export default function ProductEditor({
         className="panel pad ak-editor"
         action="save"
         fields={{ id: p.id, currency }}
-        onSubmit={canPublish ? publish : undefined}
+        onSubmit={save}
       >
         <fieldset className="ak-fields" disabled={busy}>
           <label>
@@ -288,6 +374,43 @@ export default function ProductEditor({
               </small>
             </div>
           )}
+          <div className="ak-upload">
+            <label>
+              {mobile && store === "build"
+                ? "Basic PDF from device"
+                : "Product file from device"}
+              <input
+                type="file"
+                name="file0"
+                required={canPublish && !savedFile}
+                accept={
+                  !mobile
+                    ? undefined
+                    : store === "build" || store === "scholar"
+                      ? ".pdf,application/pdf"
+                      : ".pdf,.zip,application/pdf,application/zip,image/*,audio/*"
+                }
+                onChange={(e) => setSelectedFile(!!e.target.files[0])}
+              />
+            </label>
+            {mobile && savedFile && (
+              <>
+                <input type="hidden" name="asset0" value={savedFile.asset} />
+                <small>Saved · {savedFile.filename}</small>
+              </>
+            )}
+            {!mobile && p.filename && (
+              <a href={"/api/download?id=" + p.id}>{p.filename}</a>
+            )}
+            <small>
+              {mobile
+                ? store === "build" || store === "scholar"
+                  ? "PDF up to 100 MiB"
+                  : "PDF, ZIP, image or audio up to 100 MiB"
+                : "Up to 2 MiB for free or USD products. Paid UGX products support up to 100 MiB."}
+            </small>
+          </div>
+          <Cover initial={p.cover} />
           {!path && matches.length > 0 && (
             <div
               className="ak-category-picks"
@@ -307,9 +430,7 @@ export default function ProductEditor({
           )}
           <Categories value={path} onChange={setPath} required={canPublish} />
           <details className="ak-listing-options" open={!!p.id}>
-            <summary>
-              {kindLabels[kind]} · Type, cover &amp; description
-            </summary>
+            <summary>{kindLabels[kind]} · Type &amp; description</summary>
             <label>
               Product type
               <select
@@ -329,10 +450,7 @@ export default function ProductEditor({
                 ))}
               </select>
             </label>
-            <label>
-              Cover URL
-              <input type="url" name="cover" defaultValue={p.cover} />
-            </label>
+
             <label>
               Description
               <textarea
@@ -353,11 +471,13 @@ export default function ProductEditor({
               </label>
             </details>
             <label>
-              Content
+              {selectedFile || p.filename
+                ? "Buyer instructions (optional)"
+                : "Content or upload a file above"}
               <textarea
                 name="body"
-                required
-                rows="6"
+                required={!selectedFile && !p.filename}
+                rows="3"
                 defaultValue={p.body}
                 placeholder="Content delivered after purchase"
               />
@@ -370,42 +490,42 @@ export default function ProductEditor({
               />{" "}
               Published
             </label>
-            <p>Save a draft first to attach a file.</p>
+
             <Button type="submit">Save product</Button>
           </fieldset>
-          {mobile && !canPublish && (
+          {mobile && (
             <>
-              <small>
-                {unavailable
-                  ? "You can add the file and publish when Mobile Money is available."
-                  : "Link your wallet below to add the file and publish, or save a draft now."}
-              </small>
-              <Button type="submit">Save draft</Button>
-            </>
-          )}
-          {(!p.id || p.slug) && !unavailable && linked && (
-            <fieldset hidden={!mobile} disabled={!mobile} className="ak-fields">
-              <Delivery
-                {...{ stores, store, setStore }}
-                referrals={p.referrals ?? true}
-              />
-              <Button type="submit" disabled={busy}>
-                Publish and get share link
-              </Button>
+              {stores.length > 0 && (
+                <Delivery
+                  {...{ stores, store, setStore, canPublish }}
+                  product={p}
+                />
+              )}
+              {canPublish ? (
+                <Button type="submit" disabled={busy}>
+                  Publish and get share link
+                </Button>
+              ) : (
+                <small>
+                  {unavailable
+                    ? "Save a draft now and publish when Mobile Money is available."
+                    : "Save a draft with your file or link your wallet below to publish."}
+                </small>
+              )}
               <button
                 type="submit"
-                className="ug-link"
+                className={canPublish ? "ug-link" : ""}
                 disabled={busy}
                 name="saveDraft"
                 value="1"
                 formNoValidate
               >
-                Save draft without files
+                Save draft
               </button>
-            </fieldset>
+            </>
           )}
         </fieldset>
-        {mobile && error}
+        {error}
         {progress && <span role="status">{progress}</span>}
       </Form>
       {mobile && !unavailable && !linked && (

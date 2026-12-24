@@ -6,7 +6,9 @@ const introduction =
 
 export default function ShareHead({ origin, path, title, description, cover }) {
   const summary = description?.trim().slice(0, 180) || introduction;
-  const hasCover = /^https:\/\/[^/\s]+/i.test(cover);
+  const uploaded = origin && cover?.startsWith("/api/product-cover?id=");
+  if (uploaded) cover = origin + cover;
+  const hasCover = uploaded || /^https:\/\/[^/\s]+/i.test(cover);
   const image = hasCover ? cover : (origin || "") + "/akiba-v2.jpg";
   const wideImage = hasCover
     ? cover

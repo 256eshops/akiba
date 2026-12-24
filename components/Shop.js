@@ -1,43 +1,7 @@
 import { ugx } from "../lib/market";
-import { useState } from "react";
 import ProductEditor from "./ProductEditor";
 import { money, unit, total } from "../lib/price";
 import { Cards, Form } from "./Shared";
-function Upload({ p }) {
-  const [error, setError] = useState("");
-  return (
-    <form
-      className="panel pad"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const file = e.currentTarget.file.files[0];
-        if (!file.size || file.size > 2097152)
-          return setError("Choose a file up to 2 MB");
-        const reader = new FileReader();
-        reader.onload = async () => {
-          const response = await fetch("/api/upload", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              id: p.id,
-              name: file.name,
-              content: reader.result.split(",")[1],
-            }),
-          });
-          if (response.ok) location.reload();
-          else setError("Upload failed. Please try again.");
-        };
-        reader.readAsDataURL(file);
-      }}
-    >
-      <h2>Product file</h2>
-      {p.filename && <a href={"/api/download?id=" + p.id}>{p.filename}</a>}
-      <input name="file" type="file" required />
-      <button>{p.filename ? "Replace" : "Upload"} file (2 MB max)</button>
-      {error}
-    </form>
-  );
-}
 export default function Shop({
   view,
   id,
@@ -93,12 +57,7 @@ export default function Shop({
       </>
     );
   if (view === "edit" || view === "create")
-    return (
-      <>
-        <ProductEditor key={p.id || "new"} product={p} {...props} />
-        {p.id && !p.slug && <Upload p={p} />}
-      </>
-    );
+    return <ProductEditor key={p.id || "new"} product={p} {...props} />;
   if (view === "checkout") {
     if (unavailable)
       return (

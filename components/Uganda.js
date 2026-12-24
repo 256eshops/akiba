@@ -330,16 +330,38 @@ function Earnings({ mode, wallet, transfers, products, origin }) {
     </>
   );
 }
-async function upload(file, setProgress, voice = false) {
-  const kind = voice
-    ? "voice"
-    : /\.pdf$/i.test(file.name)
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = reader.onabort = () =>
+      reject(
+        Error("Unable to read the selected file. Please choose it again."),
+      );
+    reader.readAsDataURL(file);
+  });
+}
+async function upload(file, setProgress, purpose) {
+  const kind =
+    purpose ||
+    (/\.pdf$/i.test(file.name) || file.type === "application/pdf"
       ? "pdf"
-      : /\.zip$/i.test(file.name)
+      : /\.zip$/i.test(file.name) || file.type === "application/zip"
         ? "zip"
-        : file.type.startsWith("image/")
+        : file.type.startsWith("image/") ||
+            /\.(jpg|jpeg|png|webp|gif)$/i.test(file.name)
           ? "image"
-          : "audio";
+          : file.type.startsWith("audio/") ||
+              /\.(mp3|m4a|ogg|wav|flac|aac)$/i.test(file.name)
+            ? "audio"
+            : null);
+  if (!kind)
+    throw Error(
+      "Choose a PDF, ZIP, image or audio file. You can put other file types in a ZIP.",
+    );
+  const limit = kind === "cover" ? 10 : kind === "voice" ? 2 : 100;
+  if (!file.size || file.size > limit * chunkBytes)
+    throw Error("Choose a non-empty file up to " + limit + " MiB.");
   const { asset: id } = await api("upload", {
     action: "begin",
     kind,
@@ -354,47 +376,69 @@ async function upload(file, setProgress, voice = false) {
         Math.round((100 * i) / file.size) +
         "%",
     );
-    const data = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result.split(",")[1]);
-      reader.onerror = () => reject(Error("Unable to read file."));
-      reader.readAsDataURL(file.slice(i, i + chunkBytes));
-    });
+    const data = await readFile(file.slice(i, i + chunkBytes));
     await api("upload", { action: "part", part: i / chunkBytes, id, data });
   }
   setProgress("Preparing " + file.name);
   await api("upload", { action: "finish", id });
   return id;
 }
-export async function publishProduct(data, setProgress) {
-  const store = data.get("store");
-  const body = {
-    store,
-    draftId: data.get("id") || undefined,
-    referrals: data.has("referrals"),
-    options: [],
-    installments: data.has("installments"),
-  };
-  for (const k of [
-    "title",
-    "kind",
-    "category",
-    "description",
-    "site",
-    "language",
-    "cover",
-    "currency",
-  ])
-    body[k] = data.get(k);
-  const count = store === "build" ? tiers.length : 1;
-  for (let i = 0; i < count; i++)
-    body.options.push({
-      price: Number(data.get(i ? "price" + i : "price")),
-      asset: await upload(data.get("file" + i), setProgress),
-    });
-  if (data.get("voice").size)
-    body.voice = await upload(data.get("voice"), setProgress, true);
-  return api("publish", body);
+export async function saveProduct(data, setProgress, { mobile, publish }) {
+  const body = Object.fromEntries(
+    [...data].filter(([, value]) => typeof value === "string"),
+  );
+  const primary = data.get("file0");
+  if (
+    primary?.name &&
+    (!primary.size || (!mobile && primary.size > 2 * chunkBytes))
+  )
+    throw Error("Choose a non-empty file" + (mobile ? "." : " up to 2 MiB."));
+  if (data.get("coverFile")?.name)
+    body.cover =
+      "/api/product-cover?id=" +
+      (await upload(data.get("coverFile"), setProgress, "cover"));
+  if (mobile) {
+    const count = body.store === "build" ? tiers.length : 1;
+    const options = [];
+    for (let i = 0; i < count; i++) {
+      const file = data.get("file" + i);
+      if (file?.name) body["asset" + i] = await upload(file, setProgress);
+      options.push({
+        price: Number(body[i ? "price" + i : "price"]),
+        asset: body["asset" + i],
+      });
+    }
+    if (data.get("voice")?.name)
+      body.voiceAsset = await upload(data.get("voice"), setProgress, "voice");
+    if (publish)
+      return api("publish", {
+        ...body,
+        draftId: body.id || undefined,
+        voice: body.voiceAsset,
+        referrals: data.has("referrals"),
+        installments: data.has("installments"),
+        options,
+      });
+    body.saveDraft = "1";
+  } else if (primary?.name) {
+    setProgress("Uploading " + primary.name);
+    body.filename = primary.name;
+    body.fileContent = await readFile(primary);
+  }
+  const response = await fetch("/api/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok)
+    throw Error(
+      response.status === 400
+        ? await response.text()
+        : "Could not save this product. Check the file and try again.",
+    );
+  if (!response.redirected || new URL(response.url).pathname !== "/products")
+    throw Error("Please sign in again to save your product.");
+  location.assign("/products");
 }
 
 export function Preview({ item, mobile }) {
