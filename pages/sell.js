@@ -13,7 +13,7 @@ export async function getServerSideProps({ req, res }) {
     props: {
       user,
       origin: shareOrigin(req.headers),
-      offers: plans(),
+      offers: await plans(),
       enabled:
         Object.values(methods()).some(Boolean) && (await promotionsReady()),
     },
@@ -65,30 +65,37 @@ export default function Sell({ user, origin, offers, enabled }) {
             )}
             <a href="/pricing">See commission rates</a>
           </section>
-          <section>
-            <span className="ak-kicker">
-              <Megaphone size={17} /> Optional Premium
-            </span>
-            <h2>Feature a product</h2>
-            <p>
-              Promote one published product in the rotating Sponsored spots on
-              Home and Explore. Standard commission still applies.
-            </p>
-            {!enabled && <small>Preview prices · Billing is offline</small>}
-            {offers.map(({ plan, amount }) => (
-              <div className="ak-plan-line" key={plan}>
-                <span>{plan}</span>
-                <b>{amount ? ugx(amount) : "Coming soon"}</b>
-              </div>
-            ))}
-            <a
-              className="ak-cta"
-              href={user ? "/premium" : "/login?next=/premium"}
-            >
-              {user ? "Choose a product" : "Log in to promote a product"}{" "}
-              <ArrowRight size={18} />
-            </a>
-          </section>
+          {offers.length > 0 && (
+            <section>
+              <span className="ak-kicker">
+                <Megaphone size={17} /> Optional Premium
+              </span>
+              <h2>Feature a product</h2>
+              <p>
+                Promote one published product in the rotating Sponsored spots on
+                Home and Explore. Standard commission still applies.
+              </p>
+              {!enabled && <small>Premium billing is currently offline.</small>}
+              {offers.map(({ plan, amount, name, description }) => (
+                <div className="ak-plan-line" key={plan}>
+                  <span>{name}</span>
+                  <b>
+                    {ugx(amount)} {plan}
+                  </b>
+                  {description && (
+                    <small className="ak-plan-description">{description}</small>
+                  )}
+                </div>
+              ))}
+              <a
+                className="ak-cta"
+                href={user ? "/premium" : "/login?next=/premium"}
+              >
+                {user ? "Choose a product" : "Log in to promote a product"}{" "}
+                <ArrowRight size={18} />
+              </a>
+            </section>
+          )}
         </div>
       </main>
       <Footer />

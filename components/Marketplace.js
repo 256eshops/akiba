@@ -127,7 +127,10 @@ export function Header({ user, view, reviewer }) {
                   {user ? (
                     <>
                       {reviewer && (
-                        <a href="/admin/categories">Manage categories</a>
+                        <>
+                          <a href="/admin/categories">Manage categories</a>
+                          <a href="/admin/packages">Manage packages</a>
+                        </>
                       )}
                       <a href="/dashboard">Creator dashboard</a>
                       <a href="/premium">Promote a product</a>

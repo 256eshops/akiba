@@ -1,4 +1,4 @@
-import { manageCard, subscribe } from "../../../lib/promotions";
+import { manageCard, savePackage, subscribe } from "../../../lib/promotions";
 import { manageCategory } from "../../../lib/category-admin";
 import { storeKey } from "../../../lib/categories";
 import { review, importStatements } from "../../../lib/review";
@@ -109,6 +109,7 @@ export default async function handler(req, res) {
       );
     }
     const user = await member(req);
+    if (action === "packages") return res.json(await savePackage(user, body));
     if (action === "categories")
       return res.json(await manageCategory(user, body));
     if (action === "review") return res.json(await review(user, body));

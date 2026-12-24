@@ -2138,7 +2138,7 @@ div.ak-blank {
   font-size: 14px;
   color: var(--muted);
 }
-.ca-box :is(input:not([type="checkbox"]), select) {
+.ca-box :is(input:not([type="checkbox"]), select, textarea) {
   width: 100%;
   min-width: 0;
   font-size: 16px;
@@ -2337,7 +2337,37 @@ div.ak-blank {
   gap: 8px;
   flex-wrap: wrap;
 }
-.ak-plan-line span, .ak-plans span {
+.ak-packages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.ak-package-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ak-packages textarea {
+  font-family: inherit;
+  resize: vertical;
+}
+.ak-offers section:only-child {
+  grid-column: 1 / -1;
+  max-width: 560px;
+}
+.ak-plan-description {
+  flex-basis: 100%;
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 14px;
+}
+.ak-period {
+  display: block;
+  font-weight: 400;
+}
+.ak-premium .ak-plan-line span, .ak-period {
   text-transform: capitalize;
 }
 .ak-premium {

@@ -1511,7 +1511,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   );
   await t.test(
     "Premium charges the seller separately and rotates only active listings",
-    async () => {
+    async (t) => {
       const row = {
         title: "Premium course",
         body: "A course",
@@ -1521,6 +1521,61 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         currency: "USD",
       };
       await post("save", row, owner);
+      const admin = await signIn("signup", { email: "review@example.org" });
+      const savePackage = async (data, expected = 200, cookie = admin) => {
+        const r = await fetch(base + "/api/v1/packages", {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        const body = await r.json();
+        assert.equal(r.status, expected, JSON.stringify(body));
+        return body;
+      };
+      await t.test(
+        "Only admins can configure and publish vendor packages",
+        async () => {
+          const dash = "/admin/packages";
+          await checkReturn(dash, account());
+          assert.equal(
+            (await fetch(base + dash, { headers: { cookie: owner } })).status,
+            404,
+          );
+          const initial = (await getProps(dash, admin)).packages;
+          assert.deepEqual(
+            initial.map((p) => p.plan),
+            ["weekly", "monthly", "yearly"],
+          );
+          assert.ok(initial.every((p) => !p.published && p.amount === null));
+          assert.deepEqual((await getProps("/premium", owner)).offers, []);
+          const draft = {
+            ...initial[0],
+            name: "Spotlight",
+            description: "One product for a week",
+          };
+          await savePackage(draft, 403, owner);
+          await savePackage(draft, 403, "");
+          await savePackage({ ...draft, plan: "mode" }, 400);
+          await savePackage({ ...draft, name: " " }, 400);
+          for (const amount of [null, -1, 999, 1000.5, 100000001, "2000"]) {
+            await savePackage({ ...draft, published: true, amount }, 400);
+          }
+          const hidden = await savePackage(draft);
+          assert.doesNotMatch(await get("/sell"), /Spotlight/);
+          assert.deepEqual((await getProps("/premium", owner)).offers, []);
+          await savePackage({ ...draft, amount: 7000 }, 409);
+          const visible = await savePackage({
+            ...hidden,
+            published: true,
+            amount: 6200,
+          });
+          assert.deepEqual((await getProps("/sell")).offers, [visible]);
+          assert.deepEqual((await getProps("/premium", owner)).offers, [
+            visible,
+          ]);
+          assert.match(await get("/sell"), /One product for a week/);
+        },
+      );
       const manage = await getProps("/premium", owner);
       const product = manage.products.find((p) => p.title === row.title).id;
       const go = async (data, cookie = owner, expected = 200) => {
@@ -1540,12 +1595,27 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         network: "mtn",
         provider: "momo",
         plan: "weekly",
-        amount: 5000,
+        version: manage.offers[0].version,
+        amount: 6200,
         requestKey: randomUUID(),
       };
       await go(sub, "", 401);
       await go(sub, buyer, 403);
       await go({ ...sub, amount: 1 }, owner, 409);
+      const paused = await savePackage({
+        ...manage.offers[0],
+        published: false,
+      });
+      await go({ ...sub, version: paused.version }, owner, 409);
+      const weekly = await savePackage({
+        ...paused,
+        published: true,
+        amount: 5000,
+      });
+      await go(sub, owner, 409);
+      await go({ ...sub, amount: weekly.amount }, owner, 409);
+      sub.amount = weekly.amount;
+      sub.version = weekly.version;
       const first = await go(sub);
       assert.equal((await go(sub)).id, first.id);
       await go({ ...sub, requestKey: randomUUID() }, owner, 409);
@@ -1559,6 +1629,13 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       await go(approve);
       await go(approve);
       assert.deepEqual(await sponsored(), [product]);
+      await savePackage({ ...weekly, amount: 8100, published: false });
+      const afterPause = await getProps("/premium", owner);
+      assert.deepEqual(afterPause.offers, []);
+      assert.equal(
+        afterPause.current.find((c) => c.id === first.id).amount,
+        5000,
+      );
       assert.deepEqual(await sponsored("/discover?category=books"), [product]);
       assert.deepEqual(await sponsored("/discover?currency=UGX"), []);
       assert.deepEqual(await sponsored("/discover?sort=price"), []);
@@ -1596,8 +1673,25 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         first.id,
       );
       assert.deepEqual(await sponsored(), []);
+      const monthly = await savePackage({
+        plan: "monthly",
+        version: 0,
+        amount: 15000,
+        name: "Featured month",
+        description: "",
+        published: true,
+      });
+      const yearly = await savePackage({
+        plan: "yearly",
+        version: 0,
+        amount: 150000,
+        name: "Annual",
+        description: "",
+        published: true,
+      });
       const second = await go({
         ...sub,
+        version: monthly.version,
         plan: "monthly",
         amount: 15000,
         requestKey: randomUUID(),
@@ -1610,6 +1704,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         ...sub,
         provider: "stripe",
         plan: "yearly",
+        version: yearly.version,
         amount: 150000,
         requestKey: randomUUID(),
       });
@@ -1633,6 +1728,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       assert.deepEqual(await sponsored(), []);
       await event("invoice.paid", invoice);
       assert.deepEqual(await sponsored(), [product]);
+      await savePackage({ ...yearly, amount: 200000, published: false });
       const renewal = structuredClone(invoice);
       renewal.lines.data[0].period.end += 31536000;
       await event("invoice.paid", renewal);

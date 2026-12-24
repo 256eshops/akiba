@@ -32,7 +32,7 @@ export async function getServerSideProps({ req, res, query: q }) {
     props: {
       user,
       products,
-      offers: plans(),
+      offers: await plans(),
       available: ready ? methods() : {},
       mode: paymentMode(),
       current: await sellerPlans(user.id),
@@ -200,19 +200,16 @@ export default function Premium({
   const choices = products.filter(
     (p) => !current.some((c) => c.product === p.id),
   );
-  const [selected, setSelected] = useState(
-    offers.find((o) => o.amount)?.plan || "weekly",
-  );
+  const [selected, setSelected] = useState(offers[0]?.plan);
   const [provider, setProvider] = useState(available.momo ? "momo" : "stripe");
   const { error, busy, run } = useAction();
   const key = useRef(null);
   const offer = offers.find((o) => o.plan === selected);
-  const enabled =
-    (available.momo || available.stripe) && offers.some((o) => o.amount);
+  const enabled = (available.momo || available.stripe) && !!offer;
   const card = provider === "stripe";
   function submit(e) {
     e.preventDefault();
-    if (!enabled || !offer.amount || busy) return;
+    if (!enabled || busy) return;
     const data = Object.fromEntries(new FormData(e.currentTarget));
     run(async () => {
       key.current ??= crypto.randomUUID();
@@ -222,6 +219,7 @@ export default function Premium({
         provider,
         plan: selected,
         amount: offer.amount,
+        version: offer.version,
         requestKey: key.current,
       });
       if (result.status === "failed") {
@@ -267,7 +265,15 @@ export default function Premium({
             ))}
           </section>
         )}
-        {choices.length > 0 ? (
+        {!offers.length ? (
+          <div className="ug-card ug-stack">
+            <h2>No packages available right now</h2>
+            <p>Standard listings are free. Commission applies when you sell.</p>
+            <a className="ak-cta" href="/create">
+              Create a product
+            </a>
+          </div>
+        ) : choices.length > 0 ? (
           <form
             className="ug-card ug-stack"
             onSubmit={submit}
@@ -285,18 +291,23 @@ export default function Premium({
             </label>
             <fieldset className="ak-plans">
               <legend>Choose a plan</legend>
-              {offers.map(({ plan, amount }) => (
+              {offers.map(({ plan, amount, name, description }) => (
                 <label key={plan}>
                   <input
                     type="radio"
                     name="plan"
                     checked={selected === plan}
                     value={plan}
-                    disabled={!amount}
                     onChange={() => setSelected(plan)}
                   />
-                  <span>{plan}</span>
-                  <strong>{amount ? ugx(amount) : "Unavailable"}</strong>
+                  <span>
+                    {name}
+                    <small className="ak-period">{plan}</small>
+                  </span>
+                  <strong>{ugx(amount)}</strong>
+                  {description && (
+                    <small className="ak-plan-description">{description}</small>
+                  )}
                 </label>
               ))}
             </fieldset>
@@ -324,9 +335,9 @@ export default function Premium({
                 )}
                 {card ? (
                   <p>
-                    You’ll be charged {ugx(offer.amount || 0)} {selected} until
-                    you cancel, even if you unpublish the product. Stop renewal
-                    here at any time.
+                    You’ll be charged {ugx(offer.amount)} {selected} until you
+                    cancel, even if you unpublish the product. Stop renewal here
+                    at any time.
                   </p>
                 ) : (
                   <p>
@@ -340,22 +351,18 @@ export default function Premium({
                   </p>
                 )}
                 {error}
-                <button
-                  type="submit"
-                  className="ak-cta"
-                  disabled={busy || !offer.amount}
-                >
+                <button type="submit" className="ak-cta" disabled={busy}>
                   {busy
                     ? "Please wait…"
                     : card
                       ? "Continue to Stripe"
-                      : "Pay " + ugx(offer.amount || 0)}
+                      : "Pay " + ugx(offer.amount)}
                 </button>
               </>
             ) : (
               <p role="status">
-                Preview prices. Premium billing is currently offline. Standard
-                selling remains available.
+                Premium billing is currently offline. Standard selling remains
+                available.
               </p>
             )}
           </form>

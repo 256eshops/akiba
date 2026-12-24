@@ -862,6 +862,9 @@ function Review({ cases, wallets, refunds }) {
       <a className="ug-link" href="/admin/categories">
         Manage categories →
       </a>
+      <a className="ug-link" href="/admin/packages">
+        Manage packages →
+      </a>
       <h2>Failed ticket refunds</h2>
       {!refunds.length && <p>No refunds need review.</p>}
       {refunds.map((r) => (
