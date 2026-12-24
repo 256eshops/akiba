@@ -1,3 +1,4 @@
+import { emailSale } from "../../lib/sale-alerts";
 import { promotionEvent } from "../../lib/promotions";
 import { complete } from "../../lib/payments";
 import Stripe from "stripe";
@@ -50,9 +51,9 @@ export default async function handler(req, res) {
   ) {
     const sub =
       data.parent?.subscription_details?.subscription || data.subscription;
-    if (sub)
-      await query(
-        "INSERT INTO receipts SELECT $1,buyer,product,1,variant,$2,$3,$4,$5,state,$6,subscription,customer,0,referrer FROM receipts WHERE subscription=$7 ORDER BY created DESC LIMIT 1 ON CONFLICT DO NOTHING",
+    if (sub) {
+      const inserted = await query(
+        "INSERT INTO receipts SELECT $1,buyer,product,1,variant,$2,$3,$4,$5,state,$6,subscription,customer,0,referrer FROM receipts WHERE subscription=$7 ORDER BY created DESC LIMIT 1 ON CONFLICT DO NOTHING RETURNING id",
         data.id,
         data.subtotal,
         data.application_fee_amount || 0,
@@ -61,6 +62,9 @@ export default async function handler(req, res) {
         data.payment_intent || "",
         sub,
       );
+      if (inserted.length && event.livemode === true)
+        await emailSale("USD", data.id);
+    }
   }
   res.status(200).end();
 }

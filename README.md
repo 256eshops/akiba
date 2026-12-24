@@ -12,9 +12,20 @@ Before deployment, apply [the events migration](supabase/migrations/202606030000
 
 [Browse all categories](/discover?categories=all) searches the original 365 category paths alongside six local stores and their subcategories. A parent includes its descendants. Use Filters to narrow by product type, language, seller verification, price and currency. A range uses UGX unless USD is selected. Price ordering groups results by currency. Language and verification apply to listings with that information.
 
-[Start selling](/sell) opens the seller page. Signing up or logging in there returns sellers to [Create](/create). For AKIBA production, register `https://akiba.agents256.com/api/auth/callback` and set `APP_URL=https://akiba.agents256.com`. If Vercel supplies the older `akibaug.vercel.app` production alias, sign-in starts on the custom domain before setting its cookie. Other deployments use their configured origin.
+[Start selling](/sell) opens the seller page. **Create a free account** and **Log in** both use [the login flow](/login?next=/create) and return sellers to [Create](/create). For AKIBA production, register `https://akiba.agents256.com/api/auth/callback` and set `APP_URL=https://akiba.agents256.com`. If Vercel supplies the older `akibaug.vercel.app` production alias, sign-in starts on the custom domain before setting its cookie. Other deployments use their configured origin.
+
+Vendors can select a protected file and an optional public cover directly on the product form. Free and USD products accept a file up to 2 MiB on the first save. Paid UGX products use 1 MiB chunks for files up to 100 MiB each. Signed-in sellers can save files to a private draft before linking their wallet. Publishing a paid UGX listing still requires an active wallet. Cover images can come from an HTTPS URL or a JPG, PNG or WebP file up to 10 MiB. Device covers are resized and re-encoded as WebP.
 
 The optional listing assistant ranks categories using product details and optional reference notes on the device. Sellers can select up to three PDF, DOCX, TXT or Markdown files (5 MB per file). They can edit the extracted text before drafting. The assistant reads up to five pages per PDF and 6,000 characters in total. These references are separate from buyer downloads and are never submitted with the form. Check drafts for private information before applying them. When an English browser language model is already available, it can draft a description from the title, description, audience and included items. Other browsers assemble the supplied notes into editable text. No cloud key or model download is required. Sellers review and apply suggestions before saving. The assistant does not automatically read buyer files, paid content or wallet details.
+
+## Affiliate network and sale alerts
+
+[Earn with AKIBA](/earn) lists eligible published Mobile Money products. Joining is free. Link a wallet, pick a product and share its personal link. The existing split pays 80% to the vendor and 10% to the promoter on eligible referrals. AKIBA retains the remainder. Direct sales still pay the vendor 80%. USD contacts remain tracking-only.
+
+- [My sales](/earn?view=vendor) shows direct and referred orders, product totals and promoter handles. Vendors can opt out when publishing or pause future referrals per product.
+- [My referrals](/earn?view=affiliate) separates confirmed earnings from transfers sent, queued, held or failed. Deposits and balances count as one sale. Mobile Money payouts use the existing verified provider flow and require enabled live payouts.
+- Apply [the referral migration](supabase/migrations/20261224185000_referrals.sql) after the vault migration to count unique browsers per link and remember a product’s most recent eligible referral for up to 30 days on that browser. Until then, links work on the referred page and visit counts are hidden. The visit table stores a hashed device identifier, product, affiliate and latest timestamp.
+- The bell reads the latest 12 product payments and commissions from the signed-in account’s payment records. Visible pages refresh every 12 seconds. For live Mobile Money payments, Stripe purchases and subscription renewals, the server also attempts transactional email immediately when `RESEND_API_KEY`, `MAIL_FROM` and `APP_URL` are configured. Failed emails do not affect settlement. Test payments never trigger these emails.
 
 ## Optional vendor promotions
 
@@ -82,7 +93,7 @@ npm run dev
 
 Open the site on port 3000. The default database is `akiba.sqlite`. To use a different file, set `SQLITE_FILE`. Existing Akiba orders are copied to the receipt ledger on startup. This does not import the Rails database.
 
-After configuring WorkOS below, create a seller account, create a product and save it as a draft. Open the editor to attach a file up to 2 MiB, add any versions on separate lines and publish it. Visit the product from another browser, add it to the cart and check out. Guest purchases stay in the browser for 30 days. Sign up or log in with the same email on that device to claim them. Memberships require an account.
+After configuring WorkOS below, create a seller account and a USD product. Attach a file up to 2 MiB, add any versions on separate lines and publish it. Visit the product from another browser, add it to the cart and check out. Guest purchases stay in the browser for 30 days. Sign up or log in with the same email on that device to claim them. Memberships require an account.
 
 Free purchases work without payment credentials. Use `DEMO_CHECKOUT=1 SQLITE_FILE=demo.sqlite npm run dev` to simulate paid orders using disposable local data. Simulation is disabled on Vercel and with any PostgreSQL URL configured. After editing utility classes, run `npm run assets` to regenerate the stylesheet.
 

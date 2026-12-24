@@ -2414,3 +2414,188 @@ div.ak-blank {
     font-size: 14px;
   }
 }
+
+.ak-menu {
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+}
+.ak-sale-alert button {
+  display: grid;
+  position: relative;
+  place-items: center;
+  min-width: 26px;
+  min-height: 40px;
+}
+.ak-sale-alert i {
+  position: absolute;
+  top: 8px;
+  right: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ec721f;
+  border: 1px solid white;
+}
+.ak-inbox {
+  position: absolute;
+  top: calc(100% - 6px);
+  right: max(12px, (100% - 1150px)/2);
+  width: min(360px, 100% - 24px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 14px 45px #12362022;
+  padding: 16px;
+  max-height: 66dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.ak-inbox a {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+  font-size: 14px;
+}
+.ak-inbox strong, .ak-earn-amount {
+  color: var(--green);
+}
+.ak-inbox small, .ak-earn small {
+  color: var(--muted);
+}
+.ak-inbox.ak-toast {
+  position: fixed;
+  top: 12px;
+  display: flex;
+  justify-content: space-between;
+  border-left: 5px solid var(--green);
+}
+.ak-toast a {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.ak-earn-strip, .ak-sale-split, .ak-earn .ak-earn-intro {
+  background: #eaf5ea;
+  border-radius: 16px;
+  padding: 16px;
+  color: var(--pine);
+}
+.ak-earn-strip, .ak-earn-payment {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ak-earn-strip svg {
+  flex: none;
+}
+.ak-earn-tabs, .ak-category-picks {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ak-earn .ak-earn-tabs a, .ak-category-picks button {
+  padding: 10px 13px;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 24px;
+  text-decoration: none;
+  color: var(--green);
+}
+.ak-earn .ak-earn-tabs a[aria-current] {
+  color: white;
+  background: var(--green);
+}
+.ak-earn-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 50px;
+  gap: 8px;
+}
+.ak-earn-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(145px, 100%),1fr));
+  gap: 10px;
+}
+.ak-earn-metrics > div {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: white;
+  padding: 14px;
+}
+.ak-earn-metrics strong {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(16px, 2vw, 21px);
+}
+.ak-earn-payment {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.ak-earn-payment div:last-child {
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 50%;
+}
+.ak-earn-payment small, .ak-sale-split small {
+  display: block;
+}
+.ak-listing-options {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+}
+.ak-listing-options > summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 650;
+}
+.ak-listing-options[open] > * + * {
+  margin-top: 14px;
+}
+@media(max-width: 600px) {
+  .ak-header .ak-actions:has(.ak-sale-alert) { gap: 8px; }
+  .ak-earn .ak-earn-tabs a { font-size: 13px; padding: 10px 9px; }
+  .ak-earn-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+.ak-store .ak-editor button[name="saveDraft"] {
+  background: transparent;
+  color: var(--green);
+  border: 1px solid var(--line);
+  justify-content: center;
+}
+.ak-earn .ak-earn-search button {
+  padding: 0;
+}
+
+.ak-editor .ak-upload {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.ak-editor .ak-upload input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+}
+.ak-editor .ak-upload input::file-selector-button {
+  border: 0;
+  background: #e4f2ea;
+  color: var(--green);
+  padding: 9px 12px;
+  margin-right: 8px;
+  border-radius: 7px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ak-upload img {
+  width: 110px;
+  height: 80px;
+  object-fit: contain;
+}
+.ak-upload summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 14px;
+}

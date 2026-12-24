@@ -1,3 +1,4 @@
+import { setReferrals } from "../../../lib/referrals";
 import { manageCard, savePackage, subscribe } from "../../../lib/promotions";
 import { manageCategory } from "../../../lib/category-admin";
 import { storeKey } from "../../../lib/categories";
@@ -109,12 +110,22 @@ export default async function handler(req, res) {
       );
     }
     const user = await member(req);
+    if (action === "referrals") return res.json(await setReferrals(user, body));
     if (action === "packages") return res.json(await savePackage(user, body));
     if (action === "categories")
       return res.json(await manageCategory(user, body));
     if (action === "review") return res.json(await review(user, body));
     if (["wallet", "upload", "publish", "visibility"].includes(action)) {
       check(user, "Sign in to continue.", 401);
+      // Private draft files and cover images do not initiate payments.
+      if (action === "upload") {
+        const [blocked] = await query(
+          "SELECT 1 FROM ak_wallets WHERE member=$1 AND suspended=1",
+          user.id,
+        );
+        check(!blocked, "Uploads are paused for this account.", 403);
+        return res.json(await upload(user.id, body));
+      }
       await checkMode();
       if (action === "wallet")
         return res.json(await walletAction(user.id, body));
@@ -139,9 +150,7 @@ export default async function handler(req, res) {
         return res.json({ ok: true });
       }
 
-      return res.json(
-        await (action === "publish" ? publish : upload)(user.id, body),
-      );
+      return res.json(await publish(user.id, body));
     }
     const browser = device(req, res);
     if (action === "premium") {

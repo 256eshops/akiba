@@ -53,7 +53,7 @@ export default function Sell({ user, origin, offers, enabled }) {
             </ul>
             <a
               className="ak-cta"
-              href={user ? "/create" : "/signup?next=/create"}
+              href={user ? "/create" : "/login?next=/create"}
             >
               {user ? "Create a product" : "Create a free account"}{" "}
               <ArrowRight size={18} />

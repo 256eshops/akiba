@@ -466,8 +466,10 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     async () => {
       const home = await get("/");
       assert.match(home, /href="\/sell"/);
-      assert.match(await get("/sell"), /href="\/signup\?next=\/create"/);
-      const callback = await begin("signup", { ...account(), next: "/create" });
+      const sell = await get("/sell");
+      assert.match(sell, /href="\/login\?next=\/create">Create a free account/);
+      assert.doesNotMatch(sell, /\/signup\?next=\/create/);
+      const callback = await begin("login", { ...account(), next: "/create" });
       const response = await callback();
       assert.equal(response.headers.get("location"), "/create");
       const cookie = response.headers
@@ -477,6 +479,9 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       for (const path of ["/create", "/products/new"]) {
         const edit = await get(path, cookie);
         assert.match(edit, /Listing assistant/);
+        assert.match(edit, /name="file0"/);
+        assert.match(edit, /name="coverFile"/);
+        assert.doesNotMatch(edit, /Save a draft first to attach/);
         assert.match(edit, /value="3d"/);
         assert.match(edit, /href="\/events\/new"/);
         assert.match(edit, /aria-pressed="true"[^>]*>UGX<\/button>/);
@@ -1187,7 +1192,16 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       assert.doesNotMatch(await get("/discover"), /Shilling draft/);
       const draftId = item.id;
       await post("save", { ...draft, id: draftId }, buyer, 403);
-      await post("save", { ...draft, id: draftId, price: "15000" }, owner);
+      await post(
+        "save",
+        { ...draft, id: draftId, price: "15000", saveDraft: "1" },
+        owner,
+      );
+      assert.equal(
+        (await getProps("/products/" + draftId + "/edit", owner)).rows[0]
+          .referrals,
+        false,
+      );
       const draftEditor = await get("/products/" + draftId + "/edit", owner);
       assert.match(draftEditor, /value="15000"/);
       assert.match(draftEditor, /name="currency" value="UGX"/);
@@ -1208,8 +1222,12 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
           cookie,
         );
       }
-      await link(owner, "kintu", "0771230001");
-      await link(buyer, "promoter", "0771230002");
+      await api(
+        "upload",
+        { action: "begin", kind: "zip", name: "a.zip", bytes: 8 },
+        "",
+        401,
+      );
       const { PDFDocument } = await import("pdf-lib");
       const pdf = await PDFDocument.create();
       for (let i = 0; i < 3; i++)
@@ -1240,6 +1258,47 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         return id;
       }
       const asset = await upload(bytes, "pdf");
+      const coverId = await upload(
+        readFileSync("public/akiba-v2.jpg"),
+        "cover",
+      );
+      const cover = "/api/product-cover?id=" + coverId;
+      const withFile = {
+        ...draft,
+        price: "15000",
+        asset0: asset,
+        cover,
+        store: "scholar",
+        language: "English",
+        id: draftId,
+      };
+      await post("save", withFile, owner);
+      const savedDraft = (
+        await getProps("/products/" + draftId + "/edit", owner)
+      ).rows[0];
+      assert.equal(savedDraft.draftFiles.Basic.asset, asset);
+      assert.equal(savedDraft.cover, cover);
+      assert.equal((await fetch(base + cover)).status, 404);
+      assert.equal(
+        (await fetch(base + cover, { headers: { cookie: owner } })).headers.get(
+          "content-type",
+        ),
+        "image/webp",
+      );
+      assert.equal(
+        (await fetch(base + "/api/product-cover?id=" + asset)).status,
+        404,
+      );
+      await post("save", { ...withFile, id: "", cover: "" }, buyer, 403);
+      await post(
+        "save",
+        { ...withFile, cover: "/api/product-cover?id=" + asset },
+        owner,
+        400,
+      );
+      await api("publish", {}, owner, 403);
+      await link(owner, "kintu", "0771230001");
+      await link(buyer, "promoter", "0771230002");
       const voice = await upload(
         readFileSync("public/afro-fusion.mp3"),
         "voice",
@@ -1275,7 +1334,9 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         );
       await api("visibility", { id: draftId, publish: true }, owner, 404);
       const complete = {
+        cover,
         draftId,
+        referrals: true,
         kind: "ebook",
         currency: "UGX",
         category: "scholar/study-guides",
@@ -1288,12 +1349,29 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       assert.equal(scholar.id, draftId);
       await api("publish", complete, owner, 403);
       await post("save", { ...draft, id: draftId }, owner, 403);
+      const market = async (cookie) => getProps("/earn", cookie);
+      assert.equal((await market(owner)).rows.length, 0);
+      assert.equal((await market(buyer)).rows[0].id, scholar.id);
+      assert.match(await get("/earn?q=Makerere", buyer), /ref(=|%3D)promoter/);
+      assert.equal((await getProps("/earn?q=absentterm")).rows.length, 0);
+      assert.equal((await getProps("/earn?view=vendor")).stats, undefined);
+      const setting = { product: scholar.id, active: false };
+      await api("referrals", setting, buyer, 403);
+      await api("referrals", setting, owner);
+      assert.equal((await market(buyer)).rows.length, 0);
+      assert.equal((await getProps(scholar.path)).mobile.referrals, false);
+      await api("referrals", { ...setting, active: true }, owner);
       const page = await fetch(base + scholar.path);
       assert.equal(page.status, 200);
       const guest = page.headers.get("set-cookie").split(";")[0];
       assert.match(guest, /ak_device=/);
       const html = await page.text();
-      checkShare(html, base + scholar.path);
+      checkShare(html, base + scholar.path, base + cover);
+      assert.equal(
+        (await fetch(base + cover)).headers.get("content-type"),
+        "image/webp",
+      );
+      assert.equal((await getProps(scholar.path)).mobile.tiers.length, 1);
       assert.match(html, /UGX 15,000/);
       assert.ok(!html.includes(asset) && !html.includes("771230001"));
       assert.equal(
@@ -1316,6 +1394,23 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         guest,
       );
       assert.equal(preview.headers.get("content-type"), "image/webp");
+      const referralUrl = scholar.path + "?ref=promoter";
+      await get(referralUrl, guest);
+      await get(referralUrl, guest);
+      await get(referralUrl, owner);
+      await get(referralUrl, buyer);
+      assert.equal((await getProps(scholar.path, guest)).referrer, "promoter");
+      const earningsReport = async (cookie, view) =>
+        (await getProps("/earn?view=" + view, cookie)).stats;
+      assert.equal((await earningsReport(buyer, "affiliate")).total.visits, 1);
+      const alerts = async (cookie) =>
+        (
+          await (
+            await fetch(base + "/api/sale-alerts", { headers: { cookie } })
+          ).json()
+        ).alerts;
+      assert.equal((await fetch(base + "/api/sale-alerts")).status, 401);
+      assert.ok((await alerts(owner)).some((r) => r.currency === "USD"));
       const data = {
         phone: "0751230003",
         network: "airtel",
@@ -1333,6 +1428,10 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       await api("checkout", { ...data, amount: 1 }, guest, 409);
       const sale = await checkout(data);
       assert.equal(await checkout(data), sale);
+      assert.equal(
+        (await alerts(buyer)).filter((r) => r.currency === "UGX").length,
+        0,
+      );
       await api("file?id=" + sale, null, guest, 403);
       await api("simulate?id=" + sale, { approve: true }, buyer, 404);
       await Promise.all([approve(sale), approve(sale)]);
@@ -1351,6 +1450,29 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         (await getProps("/wallet", buyer)).transfers[0].amount,
         1500,
       );
+      const vendor = await earningsReport(owner, "vendor");
+      const promoter = await earningsReport(buyer, "affiliate");
+      assert.equal(vendor.total.earnings, 12000);
+      assert.equal(vendor.total.referred, 1);
+      assert.equal(vendor.total.held, 12000);
+      assert.equal(vendor.recent[0].promoter, "promoter");
+      assert.equal(promoter.total.paid, 1500);
+      assert.equal(promoter.total.earnings, 1500);
+      assert.equal((await earningsReport(buyer, "vendor")).total.earnings, 0);
+      assert.doesNotMatch(
+        JSON.stringify(promoter),
+        /Janet|751230003|buyer_name|browser/,
+      );
+      for (const [cookie, amount] of [
+        [owner, 12000],
+        [buyer, 1500],
+      ]) {
+        const inbox = (await alerts(cookie)).filter(
+          (r) => r.currency === "UGX",
+        );
+        assert.equal(inbox.length, 1);
+        assert.equal(inbox[0].amount, amount);
+      }
       const archive = Buffer.from("504b03040a000000", "hex");
       const premium = await upload(archive, "zip");
       const plan = await listing("build/house-plans", [
@@ -1409,6 +1531,14 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         rest,
       );
       await approve(rest);
+      const stats = (await earningsReport(buyer, "affiliate")).total;
+      assert.equal(stats.sales, 3);
+      assert.equal(stats.earnings, 74500);
+      assert.equal(stats.gross, 745000);
+      assert.equal(
+        (await earningsReport(owner, "vendor")).total.earnings,
+        596000,
+      );
       await api("checkout", { ...data, requestKey: randomUUID() }, guest, 429);
       assert.deepEqual(
         Buffer.from(
@@ -1505,6 +1635,15 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       );
       await api("file?id=" + rest, null, guest, 403);
       await api("visibility", { id: plan.id, publish: true }, owner, 404);
+      assert.equal(
+        (await earningsReport(buyer, "affiliate")).total.earnings,
+        9500,
+      );
+      assert.equal((await earningsReport(owner, "vendor")).total.sales, 2);
+      assert.equal(
+        (await alerts(buyer)).filter((r) => r.currency === "UGX").length,
+        2,
+      );
       db.prepare("UPDATE ak_licenses SET revoked=1").run();
       await api("file?id=" + sale, null, guest, 403);
     },
@@ -1745,6 +1884,38 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         metadata: invoice.parent.subscription_details.metadata,
       });
       assert.deepEqual(await sponsored(), []);
+    },
+  );
+  await t.test(
+    "Device files are private and saved with new USD and free products",
+    async () => {
+      const seller = await signIn("login", account());
+      for (const [currency, price] of [
+        ["UGX", "0"],
+        ["USD", "6.25"],
+      ]) {
+        const title = "Local attachment " + currency;
+        const fileContent = Buffer.from("Private file " + currency).toString(
+          "base64",
+        );
+        await post(
+          "save",
+          { title, price, currency, filename: "notes.txt", fileContent },
+          seller,
+        );
+        const p = (await getProps("/products", seller)).rows.find(
+          (row) => row.title === title,
+        );
+        const download = "/api/download?id=" + p.id;
+        assert.equal(await get(download, seller), "Private file " + currency);
+        assert.equal(
+          (await fetch(base + download, { headers: { cookie: buyer } })).status,
+          404,
+        );
+        assert.equal((await fetch(base + download)).status, 401);
+        await post("save", { title, price, currency: "USD", id: p.id }, seller);
+        assert.equal(await get(download, seller), "Private file " + currency);
+      }
     },
   );
   await eventTests(t, {

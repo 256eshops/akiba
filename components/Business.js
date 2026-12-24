@@ -139,6 +139,8 @@ export default function Business({
             New product
           </a>
           <a href="/premium">Promote a product →</a>
+          <a href="/earn?view=vendor">UGX sales &amp; earnings →</a>
+          <a href="/earn?view=affiliate">Referral earnings →</a>
         </div>
         {view === "dashboard" && (
           <div className="panel pad">
@@ -383,6 +385,21 @@ export default function Business({
   return (
     <>
       <h1 className="capitalize">{view}</h1>
+      {view === "affiliates" && (
+        <section className="panel pad">
+          <h2>AKIBA affiliate network</h2>
+          <p>
+            Earn 10% on eligible Mobile Money sales. AKIBA pays your linked
+            wallet directly.
+          </p>
+          <a href="/earn" className="btn">
+            Find products to promote
+          </a>
+          <a href="/earn?view=affiliate">My commissions →</a>
+          <a href="/earn?view=vendor">Vendor performance →</a>
+          <h2>USD referral contacts</h2>
+        </section>
+      )}
       {invitation && (
         <Form
           action="join"
@@ -408,7 +425,7 @@ export default function Business({
       >
         <p>
           {view === "affiliates"
-            ? "Track sales by sharing each referral link. Commissions are not paid automatically."
+            ? "These USD links track sales only. Arrange any USD commissions with your contacts separately."
             : "Share an invitation link privately with the intended recipient. Viewers can see your catalog including drafts. Editors can also change existing products and their files."}
         </p>
         <input type="email" required name="email" placeholder="Email" />
