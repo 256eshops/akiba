@@ -1,10 +1,16 @@
+import {
+  vendorAction,
+  approvalMessage,
+  productHistory,
+  lockVendor,
+} from "../../../lib/vendors";
 import { supportAction } from "../../../lib/support";
 import { setReferrals } from "../../../lib/referrals";
 import { manageCard, savePackage, subscribe } from "../../../lib/promotions";
 import { manageCategory } from "../../../lib/category-admin";
 import { storeKey } from "../../../lib/categories";
 import { review, importStatements } from "../../../lib/review";
-import { member, query } from "../../../lib/db";
+import { member, query, transaction } from "../../../lib/db";
 import { device, getOrder, checkMode } from "../../../lib/vault";
 import { paymentMode, requireValue as check } from "../../../lib/ak-config";
 import {
@@ -111,6 +117,14 @@ export default async function handler(req, res) {
       );
     }
     const user = await member(req);
+    if (action === "vendor") return res.json(await vendorAction(user, body));
+    if (
+      ["upload", "publish", "visibility", "referrals"].includes(action) ||
+      (action === "premium" && body.action === "subscribe")
+    ) {
+      check(user, "Sign in first.", 401);
+      check(user.vendor, approvalMessage, 403);
+    }
     if (action === "support") return res.json(await supportAction(user, body));
     if (action === "referrals") return res.json(await setReferrals(user, body));
     if (action === "packages") return res.json(await savePackage(user, body));
@@ -152,13 +166,22 @@ export default async function handler(req, res) {
             403,
           );
         }
-        const changed = await query(
-          "UPDATE products SET published=$1 WHERE owner=$2 AND id=$3 AND id IN (SELECT product FROM ak_listings WHERE preview<>'') AND NOT EXISTS(SELECT 1 FROM ak_orders o JOIN ak_disputes d ON d.order_id=o.id WHERE o.product=$3 AND d.status='upheld') RETURNING id",
-          body.publish === true ? 1 : 0,
-          user.id,
-          String(body.id),
-        );
-        check(changed.length, "Product unavailable.", 404);
+        await transaction(async (run) => {
+          check(await lockVendor(run, user.id), approvalMessage, 403);
+          const changed = await run(
+            "UPDATE products SET published=$1 WHERE owner=$2 AND id=$3 AND id IN (SELECT product FROM ak_listings WHERE preview<>'') AND NOT EXISTS(SELECT 1 FROM ak_orders o JOIN ak_disputes d ON d.order_id=o.id WHERE o.product=$3 AND d.status='upheld') RETURNING id",
+            body.publish === true ? 1 : 0,
+            user.id,
+            String(body.id),
+          );
+          check(changed.length, "Product unavailable.", 404);
+          await productHistory(
+            run,
+            String(body.id),
+            user.id,
+            body.publish === true ? "publish" : "hide",
+          );
+        });
         return res.json({ ok: true });
       }
     }

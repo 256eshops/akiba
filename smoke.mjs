@@ -1,3 +1,10 @@
+import {
+  finishRegistration,
+  approveVendor,
+  application,
+  decision,
+  vendor,
+} from "./tests/registration.mjs";
 import { productFile } from "./lib/product-file.mjs";
 import { eventTests, gatewayEventTests } from "./tests/events.mjs";
 import Stripe from "stripe";
@@ -232,9 +239,12 @@ async function storefront(t, simulator = true) {
   async function begin(flow, { email, next = "", product }) {
     const query = new URLSearchParams({ next });
     if (product) query.set("product", product);
-    const res = await fetch(base + "/" + flow + "?" + query, {
-      redirect: "manual",
-    });
+    const res = await fetch(
+      base + (flow === "signup" ? "/api/auth/signup" : "/login") + "?" + query,
+      {
+        redirect: "manual",
+      },
+    );
     assert.equal(res.status, 303, await res.text());
     const url = new URL(res.headers.get("location"));
     assert.equal(url.origin, "https://api.workos.com");
@@ -264,13 +274,13 @@ async function storefront(t, simulator = true) {
   }
   async function signIn(flow, account, extra = "") {
     const callback = await begin(flow, account);
-    const res = await callback(extra);
+    const res = await finishRegistration(base, await callback(extra), extra);
     assert.equal(res.status, 303, await res.text());
     assert.equal(
       res.headers.get("location"),
       ["/checkout", "/library"].includes(account.next)
         ? account.next
-        : "/dashboard",
+        : "/account",
     );
     const cookie = res.headers
       .getSetCookie()
@@ -457,7 +467,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         email: "refresh@example.org",
         next: "https://example.org",
       });
-      await get("/dashboard", refreshed);
+      await get("/account", refreshed);
       for (const action of [
         "signup",
         "login",
@@ -470,31 +480,42 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     },
   );
   await t.test(
-    "Start selling opens the signed-in vendor dashboard",
+    "New logins must explicitly register as customers before vendor review",
     async () => {
-      const home = await get("/");
-      assert.match(home, /href="\/sell"/);
-      const sell = await get("/sell");
+      assert.match(await get("/"), /href="\/sell"/);
       assert.match(
-        sell,
-        /href="\/signup\?next=\/dashboard">Create a vendor account/,
+        await get("/sell"),
+        /href="\/signup\?next=\/dashboard">Create account/,
       );
-      assert.match(sell, /href="\/login\?next=\/dashboard">Sign in/);
-      const signup = await begin("signup", {
-        ...account(),
-        next: "/dashboard",
-      });
-      assert.equal((await signup()).headers.get("location"), "/dashboard");
+      assert.match(await get("/signup"), /Continue to verify your email/);
+      const identity = account();
       const callback = await begin("login", {
-        ...account(),
+        ...identity,
         next: "/dashboard",
       });
-      const response = await callback();
+      const pending = await callback();
+      assert.equal(pending.headers.get("location"), "/signup?finish=1");
+      const token = pending.headers
+        .getSetCookie()
+        .find((c) => c.startsWith("registration="))
+        .split(";")[0];
+      assert.match(
+        await get("/signup?finish=1", token),
+        /Create customer account/,
+      );
+      await post("auth/register", { name: "Test" }, token, 400);
+      const response = await finishRegistration(base, pending);
       assert.equal(response.headers.get("location"), "/dashboard");
       const cookie = response.headers
         .getSetCookie()
         .find((c) => c.startsWith("session="))
         .split(";")[0];
+      assert.match(await get("/account", cookie), /Apply to become a vendor/);
+      assert.equal(
+        (await fetch(base + "/admin/vendors", { headers: { cookie } })).status,
+        404,
+      );
+      await approveVendor(base, signIn, cookie);
       const dashboard = await get("/dashboard", cookie);
       for (const label of [
         "Vendor dashboard",
@@ -530,12 +551,16 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     assert.equal(login.pathname, "/login");
     assert.equal(login.searchParams.get("next"), path);
     const resume = await begin("login", { ...credentials, next: path });
-    assert.equal((await resume()).headers.get("location"), path);
+    assert.equal(
+      (await finishRegistration(base, await resume())).headers.get("location"),
+      path,
+    );
   }
   await t.test(
     "Sign-in keeps the requested creator or library page",
     async () => {
       const credentials = account();
+      await signIn("signup", credentials);
       for (const path of [
         "/premium",
         "/products/new",
@@ -558,7 +583,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         "/products/../login",
       ]) {
         const resume = await begin("login", { ...credentials, next });
-        assert.equal((await resume()).headers.get("location"), "/dashboard");
+        assert.equal((await resume()).headers.get("location"), "/account");
       }
     },
   );
@@ -581,6 +606,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     "/login?next=%2Fdashboard",
   );
   const owner = await signIn("login", seller);
+  await approveVendor(base, signIn, owner);
   await t.test("Other device sessions can be revoked", async () => {
     const other = await signIn("login", seller);
     await post("revoke", {}, owner);
@@ -638,7 +664,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       product: id,
     });
     assert.equal(
-      (await resume()).headers.get("location"),
+      (await finishRegistration(base, await resume())).headers.get("location"),
       "/checkout?id=" + id,
     );
   });
@@ -894,8 +920,12 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     "Verified legacy accounts keep their ID and cannot be rebound",
     async () => {
       const migration = await signIn("login", legacy);
-      const { user } = await getProps("/dashboard", migration);
-      assert.deepEqual(user, { id: legacy.id, email: legacy.email });
+      const { user } = await getProps("/account", migration);
+      assert.deepEqual(user, {
+        id: legacy.id,
+        email: legacy.email,
+        vendor: false,
+      });
       const linked = db
         .prepare("SELECT workos_id FROM members WHERE id=?")
         .get(legacy.id);
@@ -1137,6 +1167,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   await t.test("Product editor invitation, access and revocation", async () => {
     const editor = account();
     const session = await signIn("signup", editor);
+    await approveVendor(base, signIn, session);
     await post(
       "contact",
       { kind: "team", email: editor.email, role: "editor" },
@@ -1284,7 +1315,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
           "upload",
           { action: "part", id, part: 0, data: bytes.toString("base64") },
           buyer,
-          404,
+          403,
         );
         await api("upload", {
           action: "part",
@@ -1335,6 +1366,12 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         400,
       );
       await api("publish", {}, owner, 403);
+      await api(
+        "wallet",
+        { action: "request", network: "mtn", phone: "0779999001" },
+        owner,
+        403,
+      );
       await link(owner, "kintu", "0771230001");
       await link(buyer, "promoter", "0771230002");
       const voice = await upload(
@@ -1499,7 +1536,12 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       assert.equal(vendor.recent[0].promoter, "promoter");
       assert.equal(promoter.total.paid, 1500);
       assert.equal(promoter.total.earnings, 1500);
-      assert.equal((await earningsReport(buyer, "vendor")).total.earnings, 0);
+      const denied = await fetch(base + "/earn?view=vendor", {
+        headers: { cookie: buyer },
+        redirect: "manual",
+      });
+      assert.equal(denied.status, 307);
+      assert.equal(denied.headers.get("location"), "/account?apply=1");
       assert.doesNotMatch(
         JSON.stringify(promoter),
         /Janet|751230003|buyer_name|browser/,
@@ -1931,6 +1973,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     "Device files are private and saved with new USD and free products",
     async () => {
       const seller = await signIn("login", account());
+      await approveVendor(base, signIn, seller);
       for (const [currency, price] of [
         ["UGX", "0"],
         ["USD", "6.25"],
@@ -2036,6 +2079,8 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
   db.exec(`
  INSERT INTO members(id,email) VALUES ('creator','seller@example.org');
  INSERT INTO ak_wallets(member,handle,phone,network,display_name,verified,created) VALUES('creator','creator','256771230001','mtn','Jane',1,0);
+ INSERT INTO members(id,email) VALUES ('fixture-reviewer','mockreviewer@example.org');
+ INSERT INTO ak_vendor_applications(id,member,email,legal_name,business,registration,country,city,phone,goods,beneficiary,wallet_phone,submitted,state,reviewer,reviewed,evidence) SELECT m.id,m.id,m.email,'Example','','','Uganda','Kampala','+256771230001','Books','Example',w.phone,0,'approved','fixture-reviewer',0,'CASE-TEST' FROM members m JOIN ak_wallets w ON w.member=m.id WHERE m.id='creator';
  INSERT INTO products VALUES('product','creator','Guide','Example',12000,'',1,0);
  INSERT INTO details VALUES('product','digital','scholar','','');
  INSERT INTO ak_assets VALUES('asset','creator','guide.pdf','pdf',1000,1,3,0);
@@ -2106,6 +2151,7 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
 test("Phone PDF and cover can be published with checkout paused", async (t) => {
   const { base, get, post, signIn, account } = await storefront(t, false);
   const seller = await signIn("signup", account());
+  await approveVendor(base, signIn, seller);
   const other = await signIn("login", account());
   const request = (action, data, cookie = seller) =>
     fetch(base + "/api/v1/" + action, {
@@ -2178,7 +2224,7 @@ test("Phone PDF and cover can be published with checkout paused", async (t) => {
   assert.equal((await fetch(base + cover)).status, 404);
   const data = { ...book, draftId, options: [{ price: 12500, asset }] };
   assert.equal((await request("publish", data, "")).status, 401);
-  assert.equal((await request("publish", data, other)).status, 400);
+  assert.equal((await request("publish", data, other)).status, 403);
   const { path, id } = await send("publish", data);
   assert.equal(path, "/l/" + draftId);
   const page = await get(path);
@@ -2207,7 +2253,7 @@ test("Phone PDF and cover can be published with checkout paused", async (t) => {
   );
   assert.equal(
     (await request("visibility", { id, publish: false }, other)).status,
-    404,
+    403,
   );
   await send("visibility", { id, publish: false });
   assert.equal((await fetch(base + path)).status, 404);
@@ -2242,6 +2288,8 @@ test("Vendor event publication and private support during payment downtime", asy
   const seller = await signIn("signup", account()),
     other = await signIn("login", account()),
     admin = await signIn("login", { email: "review@example.org" });
+  await approveVendor(base, signIn, seller);
+  await approveVendor(base, signIn, other);
   const props = async (path, cookie) =>
     JSON.parse(
       (await get(path, cookie)).match(
@@ -2438,4 +2486,147 @@ test("Vendor event publication and private support during payment downtime", asy
       );
     },
   );
+});
+
+test("Vendor decisions, content reports, privacy and immediate suspension", async (t) => {
+  const { base, get, post, signIn, account } = await storefront(t, false);
+  const customer = await signIn("signup", account()),
+    seller = await signIn("login", account()),
+    admin = await signIn("login", { email: "review@example.org" });
+  const send = async (path, body, cookie, expected = 200) => {
+    const r = await fetch(base + "/api/" + path, {
+      method: "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json();
+    assert.equal(r.status, expected, JSON.stringify(data));
+    return data;
+  };
+  const props = async (path, cookie) =>
+    JSON.parse(
+      (await get(path, cookie)).match(
+        /<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s,
+      )[1],
+    ).props.pageProps;
+  const product = {
+    title: "Test listing",
+    body: "This is private",
+    price: "0",
+    category: "books",
+    published: "on",
+  };
+  const time = (n) =>
+    new Date(Date.now() + 3600000 * (n + 3)).toISOString().slice(0, 16);
+  const event = {
+    title: "Test seminar",
+    organizer: "Makers",
+    venue: "Kampala",
+    description: "Workshop",
+    contact: "hello@example.org",
+    starts: time(24),
+    ends: time(26),
+    capacity: 5,
+    types: [{ name: "Free", price: 0, capacity: 5 }],
+    publish: true,
+  };
+  const blocked = async () => {
+    await post("save", product, seller, 403);
+    await post("connect", {}, seller, 403);
+    await post("profile", { name: "Not a seller" }, seller, 403);
+    for (const path of [
+      "events/save",
+      "events/manage",
+      "v1/upload",
+      "v1/publish",
+      "v1/visibility",
+      "v1/premium",
+    ])
+      await send(path, { ...event, action: "subscribe" }, seller, 403);
+  };
+  await blocked();
+  assert.match(await get("/account?apply=1", seller), /Submit for review/);
+  await vendor(base, "", application, 401);
+  await vendor(base, seller, { ...application, kind: "business" }, 400);
+  await vendor(base, seller, { ...application, accept: false }, 400);
+  const self = await vendor(base, admin, application);
+  await vendor(base, admin, { ...decision, id: self.id }, 409);
+  const denied = await vendor(base, seller, {
+    ...application,
+    state: "approved",
+    member: "other",
+  });
+  await vendor(base, customer, { ...decision, id: denied.id }, 403);
+  await vendor(base, seller, application, 409);
+  await blocked();
+  await vendor(base, admin, {
+    action: "reject",
+    id: denied.id,
+    note: "Correct your name",
+  });
+  assert.match(await get("/account", seller), /Correct your name/);
+  const { id } = await vendor(base, seller, application);
+  const review = { ...decision, id };
+  await vendor(base, admin, { ...review, identity: false }, 400);
+  await vendor(base, admin, { ...review, payout: false }, 400);
+  await vendor(base, admin, review);
+  await vendor(base, admin, review, 409);
+  const owner = (await props("/account", seller)).user;
+  assert.equal(owner.vendor, true);
+  assert.ok(
+    (await props("/admin/vendors", admin)).queue.some((v) => v.id === id),
+  );
+  await post("save", product, seller);
+  const listing = (await props("/products", seller)).rows[0].id;
+  const live = await send("events/save", event, seller);
+  const ticket = {
+    action: "create",
+    topic: "Products",
+    subject: "Incorrect content",
+    message: "Review this listing",
+    vendor: "forged",
+  };
+  const report = "product-" + listing;
+  assert.match(await get("/l/" + listing), /Report this product/);
+  assert.match(await get("/events/" + live.id), /Report this event/);
+  assert.match(
+    await get("/support?report=" + report, customer),
+    /Report a listing/,
+  );
+  await send(
+    "v1/support",
+    { ...ticket, report: "event-" + listing },
+    customer,
+    404,
+  );
+  await post("buy", { id: listing }, customer);
+  const order = (await props("/library", customer)).rows[0].receipt;
+  await send("v1/support", { ...ticket, report, order }, seller, 400);
+  await send("v1/support", { ...ticket, report, order }, customer);
+  await send("v1/support", { ...ticket, report: "event-" + live.id }, customer);
+  const queue = (await props("/support?queue=1", admin)).rows;
+  assert.equal(queue.length, 2);
+  assert.equal(queue.find((r) => r.kind === "product").order_ref, order);
+  for (const r of queue) {
+    assert.equal(r.vendor, owner.id);
+    assert.equal(r.publisher, owner.id);
+  }
+  const reviewPath = "/admin/vendors?member=" + owner.id;
+  assert.equal((await props(reviewPath, admin)).reports.length, 2);
+  assert.doesNotMatch(
+    await get("/support", customer),
+    /CASE-ABC|Example Vendor|256771230001/,
+  );
+  assert.doesNotMatch(await get("/account", seller), /CASE-ABC/);
+  await vendor(base, admin, {
+    action: "suspend",
+    id,
+    note: "Review of reported content",
+  });
+  await blocked();
+  await vendor(base, seller, application, 409);
+  assert.equal((await fetch(base + "/l/" + listing)).status, 404);
+  assert.equal((await fetch(base + "/events/" + live.id)).status, 404);
+  assert.match(await get("/account", seller), /Review of reported content/);
+  assert.match(await get(reviewPath, admin), /vendor-suspended/);
 });

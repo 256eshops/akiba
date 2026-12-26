@@ -49,6 +49,8 @@ export default async function handler(req, res) {
       },
     });
   }
+  if (!user.vendor && ["products", "sales"].includes(resource))
+    return fail(403, "Vendor approval required.");
   if (resource === "products") {
     const rows = await query(
       "SELECT p.id,p.title AS name,p.price,p.description,p.published,d.kind,d.category,ak.slug FROM products p LEFT JOIN ak_listings ak ON ak.product=p.id LEFT JOIN details d ON d.product=p.id WHERE p.owner=$1 ORDER BY p.created DESC",

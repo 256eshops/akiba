@@ -82,7 +82,9 @@ export function Header({ user, view, reviewer }) {
     };
   }, [expanded]);
   const create = user
-    ? "/create"
+    ? user.vendor
+      ? "/create"
+      : "/account?apply=1"
     : view === "sell"
       ? "/login?next=/dashboard"
       : "/sell";
@@ -103,7 +105,7 @@ export function Header({ user, view, reviewer }) {
           <Brand />
           <nav aria-label="Marketplace">{nav}</nav>
           <div className="ak-actions">
-            {user && <SaleAlerts key={user.id} member={user.id} />}
+            {user?.vendor && <SaleAlerts key={user.id} member={user.id} />}
             <a
               className="ak-cart"
               href="/checkout"
@@ -131,20 +133,28 @@ export function Header({ user, view, reviewer }) {
                       <small className="ak-identity">
                         Signed in as {user.email}
                       </small>
-                      <a href="/dashboard">Vendor dashboard</a>
-                      <a href="/products">My products</a>
-                      <a href="/events/manage">My events</a>
+                      <a href="/account">My account</a>
+                      {user.vendor ? (
+                        <>
+                          <a href="/dashboard">Vendor dashboard</a>
+                          <a href="/products">My products</a>
+                          <a href="/events/manage">My events</a>
+                          <a href="/premium">Premium promotions</a>
+                        </>
+                      ) : (
+                        <a href="/account?apply=1">Vendor application</a>
+                      )}
                       {reviewer && (
                         <>
+                          <a href="/admin/vendors">Vendor applications</a>
                           <a href="/admin/categories">Manage categories</a>
                           <a href="/admin/packages">Manage packages</a>
                           <a href="/support?queue=1">Support inbox</a>
                         </>
                       )}
-                      <a href="/premium">Premium promotions</a>
-                      <a href="/support">Vendor support</a>
+                      <a href="/support">Get support</a>
                       <a href="/wallet">Mobile Money wallet</a>
-                      <a href="/profile">My profile</a>
+                      {user.vendor && <a href="/profile">My seller profile</a>}
                       <a href="/settings">Settings</a>
                       <Form action="logout" label="Log out" />
                     </>
@@ -179,18 +189,26 @@ export function Header({ user, view, reviewer }) {
             </div>
             <a
               className="ak-cta"
-              href={user && view !== "dashboard" ? "/dashboard" : create}
+              href={
+                user && !user.vendor
+                  ? "/account"
+                  : user && view !== "dashboard"
+                    ? "/dashboard"
+                    : create
+              }
             >
               {user && view !== "dashboard" ? (
                 <LayoutGrid size={18} />
               ) : (
                 <Plus size={19} />
               )}
-              {user
-                ? view === "dashboard"
-                  ? "Create"
-                  : "Dashboard"
-                : "Start selling"}
+              {user && !user.vendor
+                ? "My account"
+                : user
+                  ? view === "dashboard"
+                    ? "Create"
+                    : "Dashboard"
+                  : "Start selling"}
             </a>
           </div>
         </div>
@@ -201,7 +219,7 @@ export function Header({ user, view, reviewer }) {
           <span>
             <Plus size={23} />
           </span>
-          {user ? "Create" : "Start selling"}
+          {user?.vendor ? "Create" : "Start selling"}
         </a>
         {nav.slice(2, 4)}
       </nav>
@@ -708,6 +726,11 @@ function Detail({
         </div>
         <div className="ak-info">
           <h1>{item.title}</h1>
+          {!item.sample && (
+            <a className="ug-link" href={"/support?report=product-" + item.id}>
+              Report this product
+            </a>
+          )}
           <div className="ak-author">
             <CircleUserRound size={20} />
             By{" "}

@@ -1,3 +1,4 @@
+import { approvalMessage } from "../../lib/vendors";
 import { logout } from "../../lib/sessions";
 import { randomUUID } from "node:crypto";
 import { accountAction, validEmail } from "../../lib/actions";
@@ -77,6 +78,21 @@ export default async function handler(req, res) {
     return res.send("Subscribed");
   }
   if (!user) return go("/login");
+  if (
+    !user.vendor &&
+    [
+      "profile",
+      "connect",
+      "save",
+      "upload",
+      "discount",
+      "upsell",
+      "contact",
+      "message",
+      "deliver",
+    ].includes(action)
+  )
+    return fail(approvalMessage, 403);
   if (
     ["buy", "pay", "connect", "complete", "portal", "refund"].includes(action)
   )

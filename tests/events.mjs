@@ -1,3 +1,4 @@
+import { finishRegistration } from "./registration.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -79,8 +80,8 @@ export async function eventTests(
       );
       await call("save", { ...info, id, flyer: "bad" }, owner, 400);
       assert.equal((await visit(path, buyer)).status, 404);
-      assert.equal((await visit(path + "/manage", buyer)).status, 404);
-      await call("save", { ...info, id }, buyer, 404);
+      assert.equal((await visit(path + "/manage", buyer)).status, 307);
+      await call("save", { ...info, id }, buyer, 403);
       await call("save", { ...info, id, ends: time(1) }, owner, 400);
       await call("save", { ...info, id, opens: time(1), keepImage: true });
       assert.equal((await visit(cover)).status, 200);
@@ -291,14 +292,17 @@ export async function gatewayEventTests(base, secret, run) {
     ).props.pageProps;
   };
   async function session(email, next = "/events/manage") {
-    const res = await fetch(base + "/signup?next=" + encodeURIComponent(next), {
-      redirect: "manual",
-    });
+    const res = await fetch(
+      base + "/api/auth/signup?next=" + encodeURIComponent(next),
+      {
+        redirect: "manual",
+      },
+    );
     const params = new URL(res.headers.get("location")).searchParams;
     const code = Buffer.from(
       JSON.stringify({ email, challenge: params.get("code_challenge") }),
     ).toString("base64url");
-    const redirect = await fetch(
+    const initial = await fetch(
       base +
         "/api/auth/callback?" +
         new URLSearchParams({ code, state: params.get("state") }),
@@ -307,6 +311,7 @@ export async function gatewayEventTests(base, secret, run) {
         headers: { cookie: res.headers.get("set-cookie").split(";")[0] },
       },
     );
+    const redirect = await finishRegistration(base, initial);
     assert.equal(redirect.headers.get("location"), next);
     return redirect.headers
       .getSetCookie()
@@ -334,6 +339,9 @@ export async function gatewayEventTests(base, secret, run) {
   const owner = await session("eventowner@example.org");
   await run(
     "INSERT INTO ak_wallets(member,handle,phone,network,display_name,verified,created) SELECT id,'events','256771230222','mtn','Abel',1,0 FROM members WHERE email='eventowner@example.org' ON CONFLICT DO NOTHING",
+  );
+  await run(
+    "INSERT INTO ak_vendor_applications(id,member,email,legal_name,business,registration,country,city,phone,goods,beneficiary,wallet_phone,submitted,state,reviewer,reviewed,evidence) SELECT m.id,m.id,m.email,'Example','','','Uganda','Kampala','+256771230001','Books','Example',w.phone,0,'approved','fixture-reviewer',0,'CASE-TEST' FROM members m JOIN ak_wallets w ON w.member=m.id WHERE m.email='eventowner@example.org';",
   );
   const time = (n) =>
     new Date(Date.now() + 10800000 + n * 3600000).toISOString().slice(0, 16);
