@@ -1,3 +1,4 @@
+import { ArrowRight, ShoppingBag, Store } from "lucide-react";
 import Head from "next/head";
 import { useState } from "react";
 import { Header, Footer } from "../components/Marketplace";
@@ -47,7 +48,7 @@ function Application({ name, phone }) {
   const [company, setCompany] = useState(false);
   return (
     <VendorForm>
-      <h2>Apply to become a vendor</h2>
+      <h2>Verify your seller details</h2>
       <p>
         AKIBA reviewers use these private details to check your identity,
         resolve complaints and verify who should be paid. They may contact you
@@ -121,7 +122,13 @@ function Application({ name, phone }) {
       </label>
       <label>
         Legal name on the payout account
-        <input required name="beneficiary" maxLength={120} />
+        <input
+          required
+          name="beneficiary"
+          defaultValue={company ? "" : name}
+          key={String(company)}
+          maxLength={120}
+        />
       </label>
       <label>
         Mobile Money number for UGX payouts
@@ -163,90 +170,118 @@ export default function Account({ user, application, apply, name, phone }) {
       </Head>
       <Header user={user} />
       <main className="ak-wrap ug-page ug-stack ak-support">
-        <span className="ak-kicker">Customer account</span>
+        <span className="ak-kicker">My AKIBA account</span>
         <h1>{name || "My account"}</h1>
         <p>Verified email · {user.email}</p>
-        {user.staff && (
+        {apply && !user.vendorApproved && (!state || state === "rejected") ? (
           <section className="ug-card ug-stack">
-            <span className="ak-kicker">Staff tools</span>
-            <h2>{roleNames(user.staff)}</h2>
-            <div className="ug-row">
-              <StaffLinks user={user} />
-            </div>
-          </section>
-        )}
-        <section className="ug-card ug-stack">
-          <h2>My purchases</h2>
-          <div className="ug-row">
-            <a className="ug-link" href="/vault">
-              My vault
+            <a href="/dashboard" className="ug-link">
+              ← Vendor dashboard
             </a>
-            <a className="ug-link" href="/library">
-              USD orders
-            </a>
-            <a className="ug-link" href="/events/tickets">
-              My tickets
-            </a>
-            <a className="ug-link" href="/support">
-              Get support
-            </a>
-          </div>
-        </section>
-        <section className="ug-card ug-stack">
-          <span className="ak-kicker">
-            Vendor access{state ? " · " + state : ""}
-          </span>
-          {state && state !== "approved" && application.note && (
-            <p className="ug-note">{application.note}</p>
-          )}
-          {user.vendor ? (
-            <>
-              <h2>Approved vendor</h2>
-              <a href="/dashboard" className="ak-cta">
-                Vendor dashboard
-              </a>
-              <p>
-                {application.wallet_phone
-                  ? "Reviewed Mobile Money number · " +
-                    masked(application.wallet_phone)
-                  : "No Mobile Money number reviewed."}{" "}
-                {phone && phone === application.wallet_phone
-                  ? "Wallet linked."
-                  : "To receive UGX payments, link the reviewed number. Contact support for a change."}
-              </p>
-              <div className="ug-row">
-                <a href="/wallet">Mobile Money wallet</a>
-                <a href="/payouts">Stripe payouts</a>
-              </div>
-            </>
-          ) : state === "pending" ? (
-            <p>
-              Application received. A reviewer must check your identity and
-              payout details before you can publish. Check here for the
-              decision.
-            </p>
-          ) : state === "suspended" ? (
-            <p>
-              Publishing and vendor payouts are paused.{" "}
-              <a href="/support">Contact support to appeal</a>.
-            </p>
-          ) : apply ? (
+            {application?.note && <p className="ug-note">{application.note}</p>}
             <Application name={name} phone={phone} />
-          ) : (
-            <>
-              <h2>Start selling</h2>
-              <p>
-                Request approval to publish products and events, monitor sales
-                and receive payouts.
-              </p>
-              <a className="ak-cta" href="/account?apply=1">
-                {state === "rejected"
-                  ? "Apply again"
-                  : "Apply to become a vendor"}
+          </section>
+        ) : (
+          <>
+            <nav className="ak-modes" aria-label="Buy and sell">
+              <a href="/discover">
+                <ShoppingBag size={23} />
+                <span>
+                  Shop<small>Browse products</small>
+                </span>
+                <ArrowRight size={18} />
               </a>
-            </>
-          )}
-        </section>
+              {state !== "suspended" && (
+                <a href="/dashboard">
+                  <Store size={23} />
+                  <span>
+                    {user.vendorApproved ? "Vendor dashboard" : "Start selling"}
+                    <small>Products and events</small>
+                  </span>
+                  <ArrowRight size={18} />
+                </a>
+              )}
+            </nav>
+            {user.staff && (
+              <section className="ug-card ug-stack">
+                <span className="ak-kicker">Staff tools</span>
+                <h2>{roleNames(user.staff)}</h2>
+                <div className="ug-row">
+                  <StaffLinks user={user} />
+                </div>
+              </section>
+            )}
+            <section className="ug-card ug-stack">
+              <h2>My purchases</h2>
+              <div className="ug-row">
+                <a className="ug-link" href="/vault">
+                  My vault
+                </a>
+                <a className="ug-link" href="/library">
+                  USD orders
+                </a>
+                <a className="ug-link" href="/events/tickets">
+                  My tickets
+                </a>
+                <a className="ug-link" href="/support">
+                  Get support
+                </a>
+              </div>
+            </section>
+            <section className="ug-card ug-stack">
+              <span className="ak-kicker">
+                Seller verification{state ? " · " + state : ""}
+              </span>
+              {state && state !== "approved" && application.note && (
+                <p className="ug-note">{application.note}</p>
+              )}
+              {user.vendorApproved ? (
+                <>
+                  <h2>Approved vendor</h2>
+
+                  <p>
+                    {application.wallet_phone
+                      ? "Reviewed Mobile Money number · " +
+                        masked(application.wallet_phone)
+                      : "No Mobile Money number reviewed."}{" "}
+                    {phone && phone === application.wallet_phone
+                      ? "Wallet linked."
+                      : "To receive UGX payments, link the reviewed number. Contact support for a change."}
+                  </p>
+                  <div className="ug-row">
+                    <a href="/wallet">Mobile Money wallet</a>
+                    <a href="/payouts">Stripe payouts</a>
+                  </div>
+                </>
+              ) : state === "pending" ? (
+                <p>
+                  Application received. A reviewer must check your identity and
+                  payout details before you can publish. Check here for the
+                  decision.
+                </p>
+              ) : state === "suspended" ? (
+                <p>
+                  Publishing and vendor payouts are paused.{" "}
+                  <a href="/support">Contact support to appeal</a>.
+                </p>
+              ) : (
+                <>
+                  <h2>Ready to publish?</h2>
+                  <p>
+                    Use your dashboard to save drafts. Verify your identity and
+                    payout details once to publish products and events.
+                  </p>
+                  <a className="ug-link" href="/account?apply=1">
+                    {state === "rejected"
+                      ? "Submit corrected details"
+                      : "Verify seller details"}{" "}
+                    →
+                  </a>
+                </>
+              )}
+            </section>
+          </>
+        )}
       </main>
       <Footer />
     </div>

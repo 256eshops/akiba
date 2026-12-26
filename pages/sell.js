@@ -32,16 +32,23 @@ export default function Sell({ user, origin, offers, enabled }) {
       <main className="ak-wrap ak-selling">
         <h1>Sell on AKIBA</h1>
         <p>
-          Create a customer account first. Apply for vendor approval to publish
-          products and events, track sales and manage promotions.
+          Use your AKIBA account to shop, sell products and host events. Save
+          drafts right away and verify your seller details to publish and get
+          paid.
         </p>
         <div className="ug-row ak-seller-entry">
           {user ? (
             <a
               className="ak-cta"
-              href={user.vendor ? "/dashboard" : "/account?apply=1"}
+              href={
+                user.vendorStatus === "suspended" ? "/account" : "/dashboard"
+              }
             >
-              {user.vendor ? "Vendor dashboard" : "Apply to become a vendor"}{" "}
+              {user.vendorStatus === "suspended"
+                ? "View account"
+                : user.vendorApproved
+                  ? "Vendor dashboard"
+                  : "Start selling"}{" "}
               <ArrowRight size={18} />
             </a>
           ) : (
@@ -96,15 +103,15 @@ export default function Sell({ user, origin, offers, enabled }) {
               <a
                 className="ak-cta"
                 href={
-                  user && !user.vendor
+                  user && !user.vendorApproved
                     ? "/account?apply=1"
                     : user
                       ? "/premium"
                       : "/login?next=/premium"
                 }
               >
-                {user && !user.vendor
-                  ? "Apply for vendor access"
+                {user && !user.vendorApproved
+                  ? "Check seller verification"
                   : user
                     ? "Choose a product"
                     : "Log in to promote a product"}{" "}

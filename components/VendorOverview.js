@@ -39,7 +39,9 @@ export default function VendorOverview({
       <div className="ak-vendor-head">
         <div>
           <h1>Vendor dashboard</h1>
-          <small>Signed in as {user.email}</small>
+          <small>
+            Signed in as {user.email} · <a href="/account">My purchases</a>
+          </small>
         </div>
         <nav aria-label="Publish">
           <a className="btn" href="/create">

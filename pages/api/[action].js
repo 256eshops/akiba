@@ -79,7 +79,13 @@ export default async function handler(req, res) {
   }
   if (!user) return go("/login");
   if (
-    !user.vendor &&
+    !user.vendorApproved &&
+    !(
+      action === "save" &&
+      user.roles.includes("vendor") &&
+      !field("published") &&
+      field("saveDraft") === "1"
+    ) &&
     [
       "profile",
       "connect",

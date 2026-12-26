@@ -101,8 +101,8 @@ function Edit({ person }) {
       <h2>{person.email}</h2>
       <p>Current access · {roleNames(person.staff)}</p>
       <small>
-        {person.vendor ? "Approved vendor" : "Customer"} · Staff roles do not
-        change vendor approval.
+        {person.vendor ? "Seller verified" : "Seller not approved"} · Staff
+        roles do not change vendor approval.
       </small>
       <fieldset className="ak-vendor-fields ug-stack" disabled={busy}>
         <legend>Choose staff roles</legend>
@@ -191,7 +191,7 @@ export default function Roles({ user, people, selected, history, page, more }) {
                 <a href={link(p.id)} className="ak-role-row" key={p.id}>
                   <b>{p.email}</b>
                   <small>
-                    {p.vendor ? "Approved vendor" : "Customer"} ·{" "}
+                    {p.vendor ? "Seller verified" : "Seller not approved"} ·{" "}
                     {roleNames(p.staff)}
                   </small>
                 </a>
