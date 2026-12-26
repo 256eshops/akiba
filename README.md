@@ -8,11 +8,17 @@ Open [Events](/events) to browse or publish an event. Signed-in buyers can reser
 
 Before deployment, apply [the events migration](supabase/migrations/20260603000000_events.sql) after the two existing migrations. Configure an authenticated one-minute worker for payment recovery. See [the ticketing operations guide](EVENTS.md) for setup, payout timing, testing and launch checks.
 
+## Seller verification
+
+Administrators and superadmins can open [Admin settings](/admin/settings) and save one marketplace-wide switch. Verification is required by default. Making it optional allows authenticated sellers, including those with pending or rejected applications, to publish products and events and receive payouts. It does not mark them as verified. Suspensions, moderation holds, wallet ownership, provider checks and payout delays still apply.
+
+Turning the requirement back on gates new publishing, paid checkout and queued seller payouts until approval. Existing listings stay visible. Transfers already submitted to a payment provider are unaffected. Changes are recorded in the [activity log](/admin/activity). The setting uses the existing private `ak_runtime` table.
+
 ## Explore and start selling
 
 [Browse all categories](/discover?categories=all) searches the original 365 category paths alongside six local stores and their subcategories. A parent includes its descendants. Use Filters to narrow by product type, language, seller verification, price and currency. A range uses UGX unless USD is selected. Price ordering groups results by currency. Language and verification apply to listings with that information.
 
-[Create account](/signup) starts WorkOS email verification. New identities coming through either registration or sign-in confirm a name and the terms before AKIBA creates one account for shopping and selling. The private registration token expires after ten minutes and works once. Existing verified members keep their ID, purchase history and tickets.
+[Create account](/signup) opens WorkOS AuthKit directly. The first successful WorkOS sign-up or sign-in with a verified email creates one AKIBA account for shopping and selling and returns the user to the requested page. AKIBA asks for no additional email code or registration form. Existing members keep their ID, purchase history and tickets. A name provided by WorkOS is optional. A zero value in `ak_customers.accepted` means no explicit terms acceptance was recorded. Seller verification remains separate.
 
 Apply the [support migration](supabase/migrations/20261226103547_vendor_support.sql), [vendor access migration](supabase/migrations/20261226142157_vendor_access.sql) and [staff roles migration](supabase/migrations/20261226153145_staff_roles.sql) in order before deploying. Keep these tables private.
 
@@ -33,10 +39,10 @@ For a new installation, the database operator must confirm the owner independent
 | Customer | Verified account | Purchases, tickets, reports, support, vendor application |
 | Vendor | Same verified account as the customer | Seller dashboard and private product and event drafts |
 | Approved vendor | Independent identity and payout review | Publishing, sales reports, eligible payouts and promotions |
-| Product editor | Vendor approval plus a current invitation to a seller’s team | Assigned products only, while both parties retain approval |
+| Product editor | Selling access plus a current invitation to a seller’s team | Assigned products only, while both parties can sell |
 | Door staff | Explicit event invitation to a verified email | Admission checks for that event |
 | Superadmin | Database owner setup | Staff access management, history and all administrator tools |
-| Administrator | Superadmin | All specialist tools, users and activity log |
+| Administrator | Superadmin | Marketplace settings, all specialist tools, users and activity log |
 | Vendor reviewer | Superadmin | Vendor applications, verification, suspension and listing moderation |
 | Support agent | Superadmin | Reports, support inbox and replies |
 | Payments reviewer | Superadmin | Purchases, sales reports, payouts, wallet verification, disputes and refund retries |
@@ -44,7 +50,7 @@ For a new installation, the database operator must confirm the owner independent
 
 Open [My account](/account) and select **Shop** or **Start selling**. The same verified member ID owns purchases, tickets, products and events. Each authenticated request derives both marketplace roles from that identity. This includes existing members and requires no migration. Suspension removes seller access while preserving shopping and support.
 
-**Start selling** opens the [vendor dashboard](/dashboard). Prepare product and event drafts, then select **Verify seller details**. The review uses the same account. Approval unlocks publishing on the next request. No one is automatically approved. Existing listings stay visible, but approval is required for new paid sales, creator payouts and publishing. Existing buyers retain their purchases. Affiliate wallet access remains separate.
+**Start selling** opens the [vendor dashboard](/dashboard). When verification is required, prepare drafts and select **Verify seller details**. Approval unlocks publishing on the next request. Optional verification allows selling without giving an account verified status. Existing buyers retain their purchases. Affiliate wallet access remains separate.
 
 Review [applications](/admin/vendors) using an independent secure identity check. Verify the applicant, business authority if applicable, contact details and ownership of the proposed payout method. Save only the verification case reference. Never request ID images, credentials or PINs through the form or support. The app records the reviewer, timestamp and decision. Rejected applicants can apply again. A UGX payout needs the approved number and the OTP-linked wallet. Stripe still verifies its connected account. A manual review does not automatically verify government records or establish regulatory compliance.
 

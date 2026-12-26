@@ -1,5 +1,4 @@
 import {
-  finishRegistration,
   approveVendor,
   application,
   decision,
@@ -240,7 +239,7 @@ async function storefront(t, simulator = true) {
     const query = new URLSearchParams({ next });
     if (product) query.set("product", product);
     const res = await fetch(
-      base + (flow === "signup" ? "/api/auth/signup" : "/login") + "?" + query,
+      base + (flow === "signup" ? "/signup" : "/login") + "?" + query,
       {
         redirect: "manual",
       },
@@ -274,7 +273,7 @@ async function storefront(t, simulator = true) {
   }
   async function signIn(flow, account, extra = "") {
     const callback = await begin(flow, account);
-    const res = await finishRegistration(base, await callback(extra), extra);
+    const res = await callback(extra);
     assert.equal(res.status, 303, await res.text());
     assert.equal(
       res.headers.get("location"),
@@ -487,21 +486,17 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         await get("/sell"),
         /href="\/signup\?next=\/dashboard">Create account/,
       );
-      assert.match(await get("/signup"), /Continue to verify your email/);
-      const identity = account();
-      const callback = await begin("login", {
-        ...identity,
+      const callback = await begin("signup", {
+        ...account(),
         next: "/dashboard",
       });
-      const pending = await callback();
-      assert.equal(pending.headers.get("location"), "/signup?finish=1");
-      const token = pending.headers
-        .getSetCookie()
-        .find((c) => c.startsWith("registration="))
-        .split(";")[0];
-      assert.match(await get("/signup?finish=1", token), /Create my account/);
-      await post("auth/register", { name: "Test" }, token, 400);
-      const response = await finishRegistration(base, pending);
+      const response = await callback();
+      assert.equal(response.status, 303);
+      assert.ok(
+        !response.headers
+          .getSetCookie()
+          .some((c) => /^registration=[^;]/.test(c)),
+      );
       assert.equal(response.headers.get("location"), "/dashboard");
       const cookie = response.headers
         .getSetCookie()
@@ -553,10 +548,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     assert.equal(login.pathname, "/login");
     assert.equal(login.searchParams.get("next"), path);
     const resume = await begin("login", { ...credentials, next: path });
-    assert.equal(
-      (await finishRegistration(base, await resume())).headers.get("location"),
-      path,
-    );
+    assert.equal((await resume()).headers.get("location"), path);
   }
   await t.test(
     "Sign-in keeps the requested creator or library page",
@@ -666,7 +658,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       product: id,
     });
     assert.equal(
-      (await finishRegistration(base, await resume())).headers.get("location"),
+      (await resume()).headers.get("location"),
       "/checkout?id=" + id,
     );
   });
@@ -919,6 +911,54 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   const db = new DatabaseSync(join(dir, "test.sqlite"));
   t.after(() => db.close());
   await t.test(
+    "Google signup and sign-in share one account without another registration step",
+    async () => {
+      const identity = { email: "google@example.org" };
+      const first = await signIn("signup", { ...identity, next: "/library" });
+      const { user, name } = await getProps("/account", first);
+      assert.equal(name, "Alex Kato");
+      assert.deepEqual(user.roles, ["customer", "vendor"]);
+      assert.equal(user.vendorApproved, false);
+      assert.equal(
+        db
+          .prepare("SELECT accepted FROM ak_customers WHERE member=?")
+          .get(user.id).accepted,
+        0,
+      );
+      assert.equal(
+        db.prepare("SELECT count(*) AS n FROM ak_registrations").get().n,
+        0,
+      );
+      for (const [next, target] of [
+        ["/dashboard", "/dashboard"],
+        ["//example.org", "/account"],
+      ]) {
+        const response = await fetch(
+          base + "/signup?next=" + encodeURIComponent(next),
+          {
+            headers: { cookie: first },
+            redirect: "manual",
+          },
+        );
+        assert.equal(response.status, 303);
+        assert.equal(response.headers.get("location"), target);
+      }
+      db.prepare(
+        "UPDATE ak_customers SET full_name=?,accepted=? WHERE member=?",
+      ).run("My chosen name", 123, user.id);
+      const returning = await signIn("login", identity);
+      const profile = await getProps("/account", returning);
+      assert.equal(profile.user.id, user.id);
+      assert.equal(profile.name, "My chosen name");
+      assert.equal(
+        db
+          .prepare("SELECT accepted FROM ak_customers WHERE member=?")
+          .get(user.id).accepted,
+        123,
+      );
+    },
+  );
+  await t.test(
     "Verified legacy accounts keep their ID and cannot be rebound",
     async () => {
       const migration = await signIn("login", legacy);
@@ -929,6 +969,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         roles: ["customer", "vendor"],
         vendorStatus: "unverified",
         vendorApproved: false,
+        canSell: false,
       });
       const linked = db
         .prepare("SELECT workos_id FROM members WHERE id=?")
@@ -2885,6 +2926,14 @@ test("Superadmin delegates scoped tools, audits role changes and revokes active 
   await get("/admin/vendors", employee);
   await get("/admin/categories", employee);
   await get("/admin/packages", employee);
+  await get("/admin/settings", owner);
+  assert.equal(await status("/admin/settings", employee), 404);
+  await api(
+    { required: false, previous: true },
+    employee,
+    403,
+    "seller-settings",
+  );
   assert.equal(await status("/support?queue=1", employee), 404);
   await api({ action: "reply" }, employee, 403, "support");
   const applicationId = (await vendor(base, employee, application)).id;
@@ -3065,4 +3114,145 @@ test("One account keeps buyer history, personal drafts, verification status and 
   await post("buy", { id: second }, member);
   assert.equal((await props("/library", signedIn)).rows[0].id, second);
   assert.equal((await props("/library", other)).rows[0].id, id);
+});
+
+test("Admin controls seller publishing and queued payouts without granting approval", async (t) => {
+  const { base, dir, get, post, account, signIn, secret } = await storefront(t);
+  const seller = await signIn("signup", account());
+  const buyer = await signIn("signup", account());
+  const admin = await signIn("login", { email: "review@example.org" });
+  const db = new DatabaseSync(join(dir, "test.sqlite"));
+  t.after(() => db.close());
+  const props = async (path, cookie) =>
+    JSON.parse(
+      (await get(path, cookie)).match(
+        /<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s,
+      )[1],
+    ).props.pageProps;
+  const send = async (path, body, cookie, expected = 200) => {
+    const res = await fetch(base + "/api/" + path, {
+      method: "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    assert.equal(res.status, expected, JSON.stringify(data));
+    return data;
+  };
+  const toggle = (required, cookie = admin, status = 200) =>
+    send(
+      "v1/seller-settings",
+      { required, previous: !required },
+      cookie,
+      status,
+    );
+  const settings = "/admin/settings";
+  assert.equal((await props(settings, admin)).initial, true);
+  assert.equal(
+    (await fetch(base + settings, { headers: { cookie: seller } })).status,
+    404,
+  );
+  await toggle(false, "", 401);
+  await toggle(false, seller, 403);
+  await toggle("false", admin, 400);
+  const product = {
+    title: "Reading guide",
+    body: "My book",
+    price: "1000",
+    category: "books",
+    published: "on",
+  };
+  await post("save", product, seller, 403);
+  await toggle(false);
+  await toggle(false, admin, 409);
+  assert.equal((await props(settings, admin)).initial, false);
+  const { user } = await props("/account", seller);
+  assert.equal(user.vendorApproved, false);
+  assert.equal(user.canSell, true);
+  assert.equal(user.vendorStatus, "unverified");
+  assert.match(
+    await get("/account", seller),
+    /Seller verification is optional/,
+  );
+  assert.doesNotMatch(await get("/account", seller), /Approved vendor/);
+  assert.doesNotMatch(
+    await get("/dashboard", seller),
+    /Verify your details to publish/,
+  );
+  await post("save", product, seller);
+  const listing = (await props("/products", seller)).rows[0].id;
+  await post("buy", { id: listing }, buyer);
+  const time = (h) =>
+    new Date(Date.now() + h * 3600000).toISOString().slice(0, 16);
+  const event = {
+    title: "Book launch",
+    organizer: "Authors",
+    venue: "Kampala",
+    description: "Reading",
+    contact: "books@example.org",
+    starts: time(27),
+    ends: time(29),
+    capacity: 5,
+    types: [{ name: "Entry", price: 5000, capacity: 5 }],
+    publish: true,
+  };
+  const live = await send("events/save", event, seller);
+  assert.equal(live.state, "published");
+  const charge = randomUUID();
+  db.prepare(
+    "INSERT INTO ak_wallets(member,handle,phone,network,display_name,created) VALUES(?,'books','256771230001','mtn','Test',?)",
+  ).run(user.id, Date.now());
+  db.prepare(
+    "INSERT INTO ak_orders(id,owner,product,browser,buyer_name,phone,network,tier,asset,stage,total,amount,mode,status,created,request_key) VALUES(?,?,?,'','Buyer','256771230002','mtn','Book','','full',5000,5000,'local','paid',?,?)",
+  ).run(charge, user.id, listing, Date.now(), randomUUID());
+  db.prepare("INSERT INTO ak_licenses VALUES(?,?,0,?)").run(
+    randomUUID(),
+    charge,
+    Date.now(),
+  );
+  db.prepare(
+    "INSERT INTO ak_transfers VALUES(?,?,?,'creator',4500,'256771230001','mtn','queued',0,0)",
+  ).run(randomUUID(), charge, user.id);
+  const payout = async () => {
+    const res = await fetch(base + "/api/v1/reconcile", {
+      headers: { authorization: "Bearer " + secret },
+    });
+    assert.equal(res.status, 200);
+    return db
+      .prepare("SELECT status FROM ak_transfers WHERE order_id=?")
+      .get(charge).status;
+  };
+  const paidReady = async () =>
+    (await props("/events/" + live.id, buyer)).event.paidReady;
+  assert.equal(await paidReady(), true);
+  await toggle(true);
+  assert.equal(await paidReady(), false);
+  assert.equal((await props("/account", seller)).user.canSell, false);
+  await post("save", product, seller, 403);
+  await post("buy", { id: listing }, buyer, 403);
+  await send("events/save", event, seller, 403);
+  assert.equal(await payout(), "queued");
+  await toggle(false);
+  db.prepare("UPDATE ak_wallets SET suspended=1 WHERE member=?").run(user.id);
+  assert.equal(await payout(), "queued");
+  db.prepare("UPDATE ak_wallets SET suspended=0 WHERE member=?").run(user.id);
+  assert.equal(await payout(), "paid");
+  assert.equal(
+    db
+      .prepare(
+        "SELECT count(*) AS n FROM ak_reviews WHERE action='seller-verification' AND reviewer=?",
+      )
+      .get((await props("/account", admin)).user.id).n,
+    3,
+  );
+  const { id } = await vendor(base, seller, application);
+  await vendor(base, admin, { ...decision, id });
+  await vendor(base, admin, {
+    action: "suspend",
+    id,
+    note: "Paused for review",
+  });
+  assert.equal((await props("/account", seller)).user.canSell, false);
+  await post("save", product, seller, 403);
+  await send("events/save", event, seller, 403);
 });

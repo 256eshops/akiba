@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 export function VerificationNotice({ user }) {
-  if (user.vendorApproved) return null;
+  if (user.canSell) return null;
   const pending = user.vendorStatus === "pending";
   const rejected = user.vendorStatus === "rejected";
   const Icon = pending ? Clock3 : ShieldCheck;

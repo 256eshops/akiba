@@ -1,4 +1,3 @@
-import { finishRegistration } from "./registration.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -302,7 +301,7 @@ export async function gatewayEventTests(base, secret, run) {
     const code = Buffer.from(
       JSON.stringify({ email, challenge: params.get("code_challenge") }),
     ).toString("base64url");
-    const initial = await fetch(
+    const redirect = await fetch(
       base +
         "/api/auth/callback?" +
         new URLSearchParams({ code, state: params.get("state") }),
@@ -311,7 +310,6 @@ export async function gatewayEventTests(base, secret, run) {
         headers: { cookie: res.headers.get("set-cookie").split(";")[0] },
       },
     );
-    const redirect = await finishRegistration(base, initial);
     assert.equal(redirect.headers.get("location"), next);
     return redirect.headers
       .getSetCookie()

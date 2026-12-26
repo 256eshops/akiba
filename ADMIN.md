@@ -2,6 +2,12 @@
 
 Sign in with a verified staff account and open **My account → Admin dashboard** or visit [/admin](/admin). The menu button opens navigation on a phone. Each page checks the current session and permissions on the server.
 
+## Change seller verification
+
+Open [Settings](/admin/settings), switch **Require seller verification for publishing and payouts** on or off, then select **Save changes**. The current setting appears at the top of the form. Administrators and superadmins can change it. The activity log records who saved each change.
+
+Verification starts on. Switching it off lets signed-in sellers publish products and events and receive payouts without AKIBA approval, including sellers with pending or rejected applications. It keeps seller suspensions, listing holds, wallet checks and payment provider requirements in place. Switching it back on leaves existing listings visible and prevents unapproved sellers from publishing, taking new paid orders or receiving queued payouts.
+
 ## Follow a report
 
 1. Open **Reported listings** or **Support inbox**. Choose **Review listing** to see the listing description, customer reports and publication history. The publisher can be a team editor. Use **Vendor record** to review the responsible vendor.
@@ -21,7 +27,7 @@ Sign in with a verified staff account and open **My account → Admin dashboard*
 | Role | Access |
 | --- | --- |
 | Superadmin | All tools, role assignment and ending AKIBA sessions |
-| Administrator | User directory and activity log plus all specialist tools |
+| Administrator | Settings, user directory, activity log and all specialist tools |
 | Vendor reviewer | Applications, seller checks, product and event review, listing holds |
 | Support agent | Reports and replies |
 | Payments reviewer | Purchases, sales reports, Mobile Money transfers, wallet and dispute review |
