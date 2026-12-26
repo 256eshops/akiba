@@ -206,7 +206,7 @@ function Catalog({ rows, search, page, more, wallet, origin, mode }) {
       )}
       <div className="ak-packages">
         {rows.map((p) => {
-          const path = sharePath(p.handle, p.slug);
+          const path = sharePath(p.handle, p.slug, p.id);
           const commission = (n) => ugx(split(n, true).affiliate);
           return (
             <article key={p.id} className="ug-card ug-stack">

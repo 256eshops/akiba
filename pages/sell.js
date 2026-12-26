@@ -35,6 +35,20 @@ export default function Sell({ user, origin, offers, enabled }) {
           List your products for free. Choose a price in UGX or USD and share
           your link with buyers.
         </p>
+        <div className="ug-row ak-seller-entry">
+          {user ? (
+            <a className="ak-cta" href="/create">
+              Create a product <ArrowRight size={18} />
+            </a>
+          ) : (
+            <>
+              <a className="ak-cta" href="/signup?next=/create">
+                Create a free account
+              </a>
+              <a href="/login?next=/create">Sign in</a>
+            </>
+          )}
+        </div>
         <div className="ak-offers">
           <section className="ak-standard">
             <span className="ak-kicker">Standard</span>
@@ -51,18 +65,6 @@ export default function Sell({ user, origin, offers, enabled }) {
                 <Check /> Track sales in your dashboard
               </li>
             </ul>
-            <a
-              className="ak-cta"
-              href={user ? "/create" : "/login?next=/create"}
-            >
-              {user ? "Create a product" : "Create a free account"}{" "}
-              <ArrowRight size={18} />
-            </a>
-            {!user && (
-              <p>
-                Already registered? <a href="/login?next=/create">Log in</a>
-              </p>
-            )}
             <a href="/pricing">See commission rates</a>
           </section>
           {offers.length > 0 && (
