@@ -957,7 +957,6 @@ function Decide({ subject, actions }) {
 function Review({ cases, wallets, refunds, user }) {
   return (
     <section className="ug-page ug-stack">
-      <h1>Marketplace review</h1>
       {can(user, "catalog") && (
         <>
           {" "}

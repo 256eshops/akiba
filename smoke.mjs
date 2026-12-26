@@ -2489,7 +2489,7 @@ test("Vendor event publication and private support during payment downtime", asy
 });
 
 test("Vendor decisions, content reports, privacy and immediate suspension", async (t) => {
-  const { base, get, post, signIn, account } = await storefront(t, false);
+  const { dir, base, get, post, signIn, account } = await storefront(t, false);
   const customer = await signIn("signup", account()),
     seller = await signIn("login", account()),
     admin = await signIn("login", { email: "review@example.org" });
@@ -2611,6 +2611,116 @@ test("Vendor decisions, content reports, privacy and immediate suspension", asyn
     assert.equal(r.vendor, owner.id);
     assert.equal(r.publisher, owner.id);
   }
+  await t.test(
+    "Admin traces reports, sales and payouts and prevents vendors from bypassing listing holds",
+    async () => {
+      const db = new DatabaseSync(join(dir, "test.sqlite"));
+      t.after(() => db.close());
+      const adminProps = (path) => props("/admin" + path, admin);
+      const overview = await adminProps("");
+      assert.equal(overview.reports.length, 2);
+      assert.equal(overview.metrics.support, 2);
+      assert.equal(
+        (await adminProps("/users?query=" + encodeURIComponent(owner.email)))
+          .rows[0].id,
+        owner.id,
+      );
+      assert.equal((await adminProps("/users?query=%25")).rows.length, 0);
+      const profile = "/users/" + owner.id;
+      assert.equal((await adminProps(profile + "/sales")).rows.length, 1);
+      assert.equal((await adminProps(profile + "/purchases")).rows.length, 0);
+      assert.equal(
+        (
+          await adminProps(
+            "/users/" +
+              (await props("/account", customer)).user.id +
+              "/purchases",
+          )
+        ).rows[0].id,
+        order,
+      );
+      assert.equal((await adminProps(profile)).item.stats.products, 1);
+      for (const tab of ["products", "events", "purchases", "payouts"])
+        await adminProps(profile + "/" + tab);
+      assert.equal(
+        (await adminProps("/purchases/" + order)).item.product,
+        listing,
+      );
+      assert.equal(
+        (await adminProps("/purchases?product=" + listing)).rows.length,
+        1,
+      );
+      assert.equal((await adminProps("/sales")).totals.length, 0);
+      const now = Date.now(),
+        charge = randomUUID(),
+        transfer = randomUUID();
+      db.prepare(
+        "INSERT INTO ak_orders(id,owner,product,browser,buyer_name,phone,network,tier,asset,stage,total,amount,mode,status,created,request_key) VALUES(?,?,?,'','A buyer','secret-phone','MTN','Book','','full',5000,5000,'disabled','paid',?,?)",
+      ).run(charge, owner.id, listing, now, randomUUID());
+      db.prepare(
+        "INSERT INTO ak_transfers VALUES(?,?,?,'creator',4500,'secret-phone','MTN','held',?,?)",
+      ).run(transfer, charge, owner.id, now, now);
+      assert.equal((await adminProps("/sales?days=7")).totals[0].gross, 5000);
+      assert.equal(
+        (await adminProps("/purchases/" + charge)).item.transfers[0].id,
+        transfer,
+      );
+      assert.equal(
+        (await adminProps("/payouts?status=held")).rows[0].order_id,
+        charge,
+      );
+      assert.doesNotMatch(
+        await get("/admin/payouts/" + transfer, admin),
+        /secret-phone/,
+      );
+      db.prepare("UPDATE ak_orders SET mode='sandbox' WHERE id=?").run(charge);
+      assert.equal((await adminProps("/sales")).totals.length, 0);
+      for (const [section, id, url] of [
+        ["products", listing, "/l/" + listing],
+        ["events", live.id, "/events/" + live.id],
+      ]) {
+        const path = "/" + section + "/" + id;
+        assert.equal((await adminProps(path)).item.reports.length, 1);
+        assert.equal(
+          (await adminProps("/" + section + "?status=published")).rows[0].id,
+          id,
+        );
+        assert.doesNotMatch(
+          await get("/admin" + path, admin),
+          /This is private/,
+        );
+        const body = {
+          section,
+          id,
+          action: "block",
+          reason: "Customer report received",
+        };
+        await send("v1/admin", body, seller, 403);
+        await send("v1/admin", { ...body, reason: "" }, admin, 400);
+        await send("v1/admin", { ...body, action: "note" }, admin);
+        await send("v1/admin", body, admin);
+        await send("v1/admin", body, admin, 409);
+        assert.equal((await fetch(base + url)).status, 404);
+        if (section === "products")
+          await post("save", { ...product, id }, seller, 403);
+        else {
+          await send("events/manage", { id, action: "publish" }, seller, 403);
+          await send("events/save", { ...event, id }, seller, 403);
+        }
+        assert.equal((await adminProps(path)).item.status, "blocked");
+        await send("v1/admin", { ...body, action: "release" }, admin);
+        assert.notEqual((await adminProps(path)).item.status, "published");
+        if (section === "products")
+          await post("save", { ...product, id }, seller);
+        else await send("events/manage", { id, action: "publish" }, seller);
+        await get(url);
+      }
+      assert.equal(
+        (await adminProps("/activity?query=Customer%20report")).rows.length,
+        6,
+      );
+    },
+  );
   const reviewPath = "/admin/vendors?member=" + owner.id;
   assert.equal((await props(reviewPath, admin)).reports.length, 2);
   assert.doesNotMatch(
@@ -2698,6 +2808,35 @@ test("Superadmin delegates scoped tools, audits role changes and revokes active 
   );
   assert.deepEqual(changes.map((r) => r.status).sort(), [200, 409]);
   assert.match(await get("/account", employee), /Support agent/);
+  assert.equal(await status("/admin", ""), 307);
+  assert.equal(await status("/admin", other), 404);
+  assert.match(await get("/account", owner), /Admin dashboard/);
+  assert.match(await get("/admin", owner), /User roles/);
+  assert.deepEqual((await props("/admin", employee)).metrics, { support: 0 });
+  for (const section of [
+    "users",
+    "products",
+    "events",
+    "sales",
+    "purchases",
+    "payouts",
+    "activity",
+  ])
+    assert.equal(await status("/admin/" + section, employee), 404);
+  const terminate = {
+    section: "users",
+    id: target.id,
+    action: "signout",
+    reason: "Lost phone",
+  };
+  await api(terminate, employee, 403, "admin");
+  await api({ ...terminate, id: root.id }, owner, 403, "admin");
+  await api(
+    { section: "events", action: "block", id: root.id, reason: "Forged" },
+    employee,
+    403,
+    "admin",
+  );
   await get("/support?queue=1", employee);
   for (const path of [
     "/admin/roles",
@@ -2733,6 +2872,8 @@ test("Superadmin delegates scoped tools, audits role changes and revokes active 
   await vendor(base, employee, { ...decision, id: applicationId }, 409);
   await api({ ...grant, version: 2, roles: ["payments"] });
   await get("/review", employee);
+  await get("/admin/payouts", employee);
+  assert.equal(await status("/admin/users", employee), 404);
   assert.equal(await status("/admin/vendors", employee), 404);
   await api({ ...grant, version: 3, roles: ["admin"] });
   await api({ ...grant, roles: ["admin"] }, employee, 403);
@@ -2740,6 +2881,10 @@ test("Superadmin delegates scoped tools, audits role changes and revokes active 
   await get("/support?queue=1", employee);
   await get("/admin/vendors", employee);
   await post("save", {}, employee, 403);
+  await api({ ...terminate, id: root.id }, employee, 403, "admin");
+  const otherUser = (await props("/account", other)).user;
+  await api({ ...terminate, id: otherUser.id }, owner, 200, "admin");
+  assert.equal(await status("/account", other), 307);
   await api({ ...grant, version: 4, roles: [], reason: "Staff duties ended" });
   assert.equal(await status("/review", employee), 404);
   assert.equal(await status("/admin/vendors", employee), 404);

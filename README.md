@@ -16,9 +16,13 @@ Before deployment, apply [the events migration](supabase/migrations/202606030000
 
 Apply the [support migration](supabase/migrations/20261226103547_vendor_support.sql), [vendor access migration](supabase/migrations/20261226142157_vendor_access.sql) and [staff roles migration](supabase/migrations/20261226153145_staff_roles.sql) in order before deploying. Keep these tables private.
 
+## Admin dashboard
+
+Open **My account → Admin dashboard** or [/admin](/admin). The [admin guide](ADMIN.md) explains how to trace a complaint, block or release a listing, search for an order and review sales and payouts.
+
 ## Manage user roles
 
-After signing in, open **My account → Staff tools → Manage user roles**. The [roles page](/admin/roles) lists registered accounts. Find a user by their complete verified email or select them in the list. Tick one or more specialist roles, enter a reason, confirm the address and save. The Administrator option includes every specialist role. Select **Clear staff roles** and confirm **Remove staff access** to revoke all staff permissions. Changes apply on the next server request, including in existing sessions. Each change records the actor, recipient, previous roles, new roles, reason and time.
+After signing in, open **Admin dashboard → User roles**. The [roles page](/admin/roles) lists registered accounts. Find a user by their complete verified email or select them in the list. Tick one or more specialist roles, enter a reason, confirm the address and save. The Administrator option includes every specialist role. Select **Clear staff roles** and confirm **Remove staff access** to revoke all staff permissions. Changes apply on the next server request, including in existing sessions. Each change records the actor, recipient, previous roles, new roles, reason and time.
 
 Only the superadmin can manage staff. The roles page cannot create a second superadmin, edit its own access, or grant vendor status. A vendor application still requires an independent review. Staff access is bound to the member and the verified WorkOS identity. A user must complete registration before appearing in the list.
 
@@ -31,10 +35,10 @@ For a new installation, the database operator must confirm the owner independent
 | Product editor | Vendor approval plus a current invitation to a seller’s team | Assigned products only, while both parties retain approval |
 | Door staff | Explicit event invitation to a verified email | Admission checks for that event |
 | Superadmin | Database owner setup | Staff access management, history and all administrator tools |
-| Administrator | Superadmin | All specialist tools |
-| Vendor reviewer | Superadmin | Vendor applications, verification and suspension |
+| Administrator | Superadmin | All specialist tools, users and activity log |
+| Vendor reviewer | Superadmin | Vendor applications, verification, suspension and listing moderation |
 | Support agent | Superadmin | Reports, support inbox and replies |
-| Payments reviewer | Superadmin | Wallet verification, disputes and refund retries |
+| Payments reviewer | Superadmin | Purchases, sales reports, payouts, wallet verification, disputes and refund retries |
 | Catalogue manager | Superadmin | Categories and promotion packages |
 
 Customers apply from [My account](/account). Existing sellers must also apply. No one is automatically approved. Existing listings stay visible, but approval is required for new paid sales, creator payouts and publishing. Existing buyers retain their purchases. Affiliate wallet access remains separate.

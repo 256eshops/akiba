@@ -1,5 +1,4 @@
-import Head from "next/head";
-import { Header, Footer } from "../../components/Marketplace";
+import Admin from "../../components/admin/Layout";
 import VendorForm from "../../components/VendorForm";
 import { member } from "../../lib/db";
 import { can } from "../../lib/permissions";
@@ -79,14 +78,8 @@ export default function Vendors({
   decisions,
 }) {
   return (
-    <div className="akiba">
-      <Head>
-        <title>Vendor review | AKIBA</title>
-      </Head>
-      <Header user={user} />
-      <main className="ak-wrap ug-page ug-stack ak-support">
-        <a href="/account">My account</a>
-        <h1>Vendor applications</h1>
+    <Admin user={user} section="vendors">
+      <div className="ug-stack ak-support">
         {queue ? (
           <>
             {!queue.length && <p>No applications here.</p>}
@@ -117,6 +110,9 @@ export default function Vendors({
                 <b>
                   Reported {r.kind} · {r.title}
                 </b>
+                <a href={"/admin/" + r.kind + "s/" + r.listing}>
+                  Review listing
+                </a>
                 <p>{r.message}</p>
                 {r.order_ref && <p>Linked order · {r.order_ref}</p>}
                 {r.publisher && <p>Publisher or file editor · {r.publisher}</p>}
@@ -170,8 +166,7 @@ export default function Vendors({
             ))}
           </>
         )}
-      </main>
-      <Footer />
-    </div>
+      </div>
+    </Admin>
   );
 }

@@ -1,3 +1,4 @@
+import Admin from "../components/admin/Layout";
 import { Header, Footer } from "../components/Marketplace";
 import { useAction } from "../components/Uganda";
 import { member } from "../lib/db";
@@ -19,7 +20,9 @@ export async function getServerSideProps({ req, res, query }) {
       redirect: {
         destination: report
           ? "/login?next=" + encodeURIComponent("/support?report=" + report)
-          : "/login?next=/support",
+          : query.queue === "1"
+            ? "/login?next=%2Fsupport%3Fqueue%3D1"
+            : "/login?next=/support",
         permanent: false,
       },
     };
@@ -149,100 +152,105 @@ export default function Support({
   premium,
   sent,
 }) {
+  const content = (
+    <div className="ug-stack ak-support">
+      <div className="ug-row">
+        <a className="ug-link" href="/account">
+          ← My account
+        </a>
+        {reviewer && (
+          <a className="ug-link" href={queue ? "/support" : "/support?queue=1"}>
+            {queue ? "My requests" : "Support inbox"}
+          </a>
+        )}
+      </div>
+      {!queue && <h1>{user.vendor ? "Vendor support" : "Customer support"}</h1>}
+      {!queue && (
+        <>
+          <p>
+            Signed in as {user.email}. Check this page for replies from AKIBA.
+          </p>
+          <RequestForm premium={premium} report={report} />
+          <h2>My requests</h2>
+        </>
+      )}
+      {!rows.length && (
+        <p>
+          {queue
+            ? "No requests awaiting a reply."
+            : "You have no support requests yet."}
+        </p>
+      )}
+      {rows.map((row) => (
+        <article
+          className="ug-card ug-stack"
+          key={row.id}
+          id={"request-" + row.id}
+        >
+          {sent === row.id && (
+            <p role="status" className="ug-note">
+              Request submitted. Check here for a reply.
+            </p>
+          )}
+          <div className="ug-row">
+            <strong>
+              {row.topic} · {row.answered ? "Answered" : "Open"}
+            </strong>
+            <small>{eventTime(row.created)} EAT</small>
+          </div>
+          <h3>{row.subject}</h3>
+          <small>
+            #{row.id.slice(0, 8)} {queue && row.email}
+          </small>
+          <p>{row.message}</p>
+          {queue && row.vendor && (
+            <section className="ug-note ug-stack">
+              {can(user, "vendors") && (
+                <a href={"/admin/" + row.kind + "s/" + row.listing}>
+                  Review listing
+                </a>
+              )}
+              <b>
+                Reported {row.kind} · {row.title}
+              </b>
+              <small>
+                Listing {row.listing} · Publisher or file editor{" "}
+                {row.publisher || "No history recorded"}
+              </small>
+              {row.order_ref && <b>Linked order · {row.order_ref}</b>}
+              {can(user, "vendors") ? (
+                <a href={"/admin/vendors?member=" + row.vendor}>
+                  Review vendor · {row.vendor_email}
+                </a>
+              ) : (
+                <small>Vendor reference · {row.vendor}</small>
+              )}
+            </section>
+          )}
+          {row.reply && (
+            <div className="ug-note">
+              <b>AKIBA support · {eventTime(row.answered)} EAT</b>
+              <p>{row.reply}</p>
+            </div>
+          )}
+          {queue && <RequestForm id={row.id} />}
+        </article>
+      ))}
+    </div>
+  );
+  if (queue)
+    return (
+      <Admin user={user} section="support">
+        {content}
+      </Admin>
+    );
   return (
     <div className="akiba">
       <Head>
         <title>Support | AKIBA</title>
       </Head>
       <Header user={user} view="support" />
-      <main className="ak-wrap ug-page ug-stack ak-support">
-        <div className="ug-row">
-          <a className="ug-link" href="/account">
-            ← My account
-          </a>
-          {reviewer && (
-            <a
-              className="ug-link"
-              href={queue ? "/support" : "/support?queue=1"}
-            >
-              {queue ? "My requests" : "Support inbox"}
-            </a>
-          )}
-        </div>
-        <h1>
-          {queue
-            ? "Support inbox"
-            : user.vendor
-              ? "Vendor support"
-              : "Customer support"}
-        </h1>
-        {!queue && (
-          <>
-            <p>
-              Signed in as {user.email}. Check this page for replies from AKIBA.
-            </p>
-            <RequestForm premium={premium} report={report} />
-            <h2>My requests</h2>
-          </>
-        )}
-        {!rows.length && (
-          <p>
-            {queue
-              ? "No requests awaiting a reply."
-              : "You have no support requests yet."}
-          </p>
-        )}
-        {rows.map((row) => (
-          <article
-            className="ug-card ug-stack"
-            key={row.id}
-            id={"request-" + row.id}
-          >
-            {sent === row.id && (
-              <p role="status" className="ug-note">
-                Request submitted. Check here for a reply.
-              </p>
-            )}
-            <div className="ug-row">
-              <strong>
-                {row.topic} · {row.answered ? "Answered" : "Open"}
-              </strong>
-              <small>{eventTime(row.created)} EAT</small>
-            </div>
-            <h3>{row.subject}</h3>
-            <small>
-              #{row.id.slice(0, 8)} {queue && row.email}
-            </small>
-            <p>{row.message}</p>
-            {queue && row.vendor && (
-              <section className="ug-note ug-stack">
-                <b>
-                  Reported {row.kind} · {row.title}
-                </b>
-                <small>
-                  Listing {row.listing} · Publisher or file editor{" "}
-                  {row.publisher || "No history recorded"}
-                </small>
-                {row.order_ref && <b>Linked order · {row.order_ref}</b>}
-                {can(user, "vendors") ? (
-                  <a href={"/admin/vendors?member=" + row.vendor}>
-                    Review vendor · {row.vendor_email}
-                  </a>
-                ) : (
-                  <small>Vendor reference · {row.vendor}</small>
-                )}
-              </section>
-            )}
-            {row.reply && (
-              <div className="ug-note">
-                <b>AKIBA support · {eventTime(row.answered)} EAT</b>
-                <p>{row.reply}</p>
-              </div>
-            )}
-            {queue && <RequestForm id={row.id} />}
-          </article>
-        ))}
-      </main>
+      <main className="ak-wrap ug-page ak-support">{content}</main>
       <Footer />
     </div>
   );
