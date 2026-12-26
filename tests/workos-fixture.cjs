@@ -48,7 +48,9 @@ globalThis.fetch = async (input, init) => {
     identity = { email, sid: "session_" + randomUUID() };
   }
   const { email, sid } = identity;
+  const google = email === "google@example.org";
   const user = {
+    ...(google ? { first_name: "Alex", last_name: "Kato" } : {}),
     object: "user",
     id: "user_" + digest(email),
     email,
@@ -77,6 +79,6 @@ globalThis.fetch = async (input, init) => {
     user,
     access_token,
     refresh_token,
-    authentication_method: "Password",
+    authentication_method: google ? "GoogleOAuth" : "Password",
   });
 };

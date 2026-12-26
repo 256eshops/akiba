@@ -1,5 +1,4 @@
 import {
-  finishRegistration,
   approveVendor,
   application,
   decision,
@@ -240,7 +239,7 @@ async function storefront(t, simulator = true) {
     const query = new URLSearchParams({ next });
     if (product) query.set("product", product);
     const res = await fetch(
-      base + (flow === "signup" ? "/api/auth/signup" : "/login") + "?" + query,
+      base + (flow === "signup" ? "/signup" : "/login") + "?" + query,
       {
         redirect: "manual",
       },
@@ -274,7 +273,7 @@ async function storefront(t, simulator = true) {
   }
   async function signIn(flow, account, extra = "") {
     const callback = await begin(flow, account);
-    const res = await finishRegistration(base, await callback(extra), extra);
+    const res = await callback(extra);
     assert.equal(res.status, 303, await res.text());
     assert.equal(
       res.headers.get("location"),
@@ -487,21 +486,17 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         await get("/sell"),
         /href="\/signup\?next=\/dashboard">Create account/,
       );
-      assert.match(await get("/signup"), /Continue to verify your email/);
-      const identity = account();
-      const callback = await begin("login", {
-        ...identity,
+      const callback = await begin("signup", {
+        ...account(),
         next: "/dashboard",
       });
-      const pending = await callback();
-      assert.equal(pending.headers.get("location"), "/signup?finish=1");
-      const token = pending.headers
-        .getSetCookie()
-        .find((c) => c.startsWith("registration="))
-        .split(";")[0];
-      assert.match(await get("/signup?finish=1", token), /Create my account/);
-      await post("auth/register", { name: "Test" }, token, 400);
-      const response = await finishRegistration(base, pending);
+      const response = await callback();
+      assert.equal(response.status, 303);
+      assert.ok(
+        !response.headers
+          .getSetCookie()
+          .some((c) => /^registration=[^;]/.test(c)),
+      );
       assert.equal(response.headers.get("location"), "/dashboard");
       const cookie = response.headers
         .getSetCookie()
@@ -553,10 +548,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     assert.equal(login.pathname, "/login");
     assert.equal(login.searchParams.get("next"), path);
     const resume = await begin("login", { ...credentials, next: path });
-    assert.equal(
-      (await finishRegistration(base, await resume())).headers.get("location"),
-      path,
-    );
+    assert.equal((await resume()).headers.get("location"), path);
   }
   await t.test(
     "Sign-in keeps the requested creator or library page",
@@ -666,7 +658,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       product: id,
     });
     assert.equal(
-      (await finishRegistration(base, await resume())).headers.get("location"),
+      (await resume()).headers.get("location"),
       "/checkout?id=" + id,
     );
   });
@@ -918,6 +910,54 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   );
   const db = new DatabaseSync(join(dir, "test.sqlite"));
   t.after(() => db.close());
+  await t.test(
+    "Google signup and sign-in share one account without another registration step",
+    async () => {
+      const identity = { email: "google@example.org" };
+      const first = await signIn("signup", { ...identity, next: "/library" });
+      const { user, name } = await getProps("/account", first);
+      assert.equal(name, "Alex Kato");
+      assert.deepEqual(user.roles, ["customer", "vendor"]);
+      assert.equal(user.vendorApproved, false);
+      assert.equal(
+        db
+          .prepare("SELECT accepted FROM ak_customers WHERE member=?")
+          .get(user.id).accepted,
+        0,
+      );
+      assert.equal(
+        db.prepare("SELECT count(*) AS n FROM ak_registrations").get().n,
+        0,
+      );
+      for (const [next, target] of [
+        ["/dashboard", "/dashboard"],
+        ["//example.org", "/account"],
+      ]) {
+        const response = await fetch(
+          base + "/signup?next=" + encodeURIComponent(next),
+          {
+            headers: { cookie: first },
+            redirect: "manual",
+          },
+        );
+        assert.equal(response.status, 303);
+        assert.equal(response.headers.get("location"), target);
+      }
+      db.prepare(
+        "UPDATE ak_customers SET full_name=?,accepted=? WHERE member=?",
+      ).run("My chosen name", 123, user.id);
+      const returning = await signIn("login", identity);
+      const profile = await getProps("/account", returning);
+      assert.equal(profile.user.id, user.id);
+      assert.equal(profile.name, "My chosen name");
+      assert.equal(
+        db
+          .prepare("SELECT accepted FROM ak_customers WHERE member=?")
+          .get(user.id).accepted,
+        123,
+      );
+    },
+  );
   await t.test(
     "Verified legacy accounts keep their ID and cannot be rebound",
     async () => {
