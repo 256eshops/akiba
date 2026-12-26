@@ -6,6 +6,7 @@ import "@fontsource-variable/dm-sans";
 import "@openuidev/react-ui/components.css";
 import "../market.css";
 import "../events.css";
+import "../admin.css";
 import Head from "next/head";
 export default function App({ Component, pageProps }) {
   useEffect(() => {

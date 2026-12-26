@@ -2,6 +2,7 @@ import { can } from "../lib/permissions";
 export default function StaffLinks({ user }) {
   return (
     <>
+      {!!user?.staff?.length && <a href="/admin">Admin dashboard</a>}
       {can(user, "roles") && <a href="/admin/roles">Manage user roles</a>}
       {can(user, "vendors") && <a href="/admin/vendors">Vendor applications</a>}
       {can(user, "support") && <a href="/support?queue=1">Support inbox</a>}

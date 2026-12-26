@@ -1,6 +1,5 @@
-import Head from "next/head";
+import Admin from "../../components/admin/Layout";
 import { useState } from "react";
-import { Header } from "../../components/Marketplace";
 import { member } from "../../lib/db";
 import { can } from "../../lib/permissions";
 import {
@@ -144,17 +143,12 @@ function PackageForm({ initial }) {
 
 export default function AdminPackages({ user, packages, enabled }) {
   return (
-    <div className="akiba">
-      <Head>
-        <title>Manage packages | AKIBA</title>
-      </Head>
-      <Header user={user} view="review" />
-      <main className="ak-wrap ca-page ca-stack">
+    <Admin user={user} section="packages">
+      <div className="ca-page ca-stack">
         <div className="ca-checks">
-          <a href="/account">Staff tools</a>
           <a href="/sell">View seller page →</a>
         </div>
-        <h1>Premium packages</h1>
+
         <p>
           Each package promotes one product on Home and Explore. Standard
           listings stay free and sales commissions still apply.
@@ -174,7 +168,7 @@ export default function AdminPackages({ user, packages, enabled }) {
             <PackageForm key={item.plan} initial={item} />
           ))}
         </div>
-      </main>
-    </div>
+      </div>
+    </Admin>
   );
 }
