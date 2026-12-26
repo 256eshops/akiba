@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, FolderTree, Plus, Star } from "lucide-react";
 import { Header } from "../../components/Marketplace";
 import { categoryDashboard } from "../../lib/category-admin";
-import { canReview } from "../../lib/review";
+import { can } from "../../lib/permissions";
 import { member } from "../../lib/db";
 import { categoryIndex, categoryMedia, trail } from "../../lib/categories";
 import { storeKeys } from "../../lib/market";
@@ -18,7 +18,7 @@ export async function getServerSideProps({ req, res, query }) {
         permanent: false,
       },
     };
-  if (!canReview(user)) return { notFound: true };
+  if (!can(user, "catalog")) return { notFound: true };
   const { rows, products } = await categoryDashboard(user);
   const selected = rows.find((row) => row.path === query.path) || null;
   const parent =
@@ -148,9 +148,9 @@ export default function AdminCategories({
       <Head>
         <title>Manage categories | AKIBA</title>
       </Head>
-      <Header user={user} reviewer view="review" />
+      <Header user={user} view="review" />
       <main className="ak-wrap ca-page">
-        <a href="/review">Marketplace review</a>
+        <a href="/account">Staff tools</a>
         <div className="ak-heading">
           <h1>Categories</h1>
           <a className="ak-cta" href={base}>

@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Header, Footer } from "../components/Marketplace";
 import VendorForm from "../components/VendorForm";
 import { member, query } from "../lib/db";
-import { canReview } from "../lib/review";
+import StaffLinks from "../components/StaffLinks";
+import { roleNames } from "../lib/permissions";
 import { masked } from "../lib/uganda";
 
 export async function getServerSideProps({ req, res, query: q }) {
@@ -35,7 +36,6 @@ export async function getServerSideProps({ req, res, query: q }) {
     props: {
       user,
       apply,
-      reviewer: canReview(user),
       application: application || null,
       name: customer?.full_name || "",
       phone: wallet?.phone || "",
@@ -154,25 +154,27 @@ function Application({ name, phone }) {
     </VendorForm>
   );
 }
-export default function Account({
-  user,
-  reviewer,
-  application,
-  apply,
-  name,
-  phone,
-}) {
+export default function Account({ user, application, apply, name, phone }) {
   const state = application?.state;
   return (
     <div className="akiba">
       <Head>
         <title>My account | AKIBA</title>
       </Head>
-      <Header user={user} reviewer={reviewer} />
+      <Header user={user} />
       <main className="ak-wrap ug-page ug-stack ak-support">
         <span className="ak-kicker">Customer account</span>
         <h1>{name || "My account"}</h1>
         <p>Verified email · {user.email}</p>
+        {user.staff && (
+          <section className="ug-card ug-stack">
+            <span className="ak-kicker">Staff tools</span>
+            <h2>{roleNames(user.staff)}</h2>
+            <div className="ug-row">
+              <StaffLinks user={user} />
+            </div>
+          </section>
+        )}
         <section className="ug-card ug-stack">
           <h2>My purchases</h2>
           <div className="ug-row">
@@ -190,16 +192,6 @@ export default function Account({
             </a>
           </div>
         </section>
-        {reviewer && (
-          <section className="ug-card ug-stack">
-            <h2>Reviewer tools</h2>
-            <div className="ug-row">
-              <a href="/admin/vendors">Vendor applications</a>
-              <a href="/support?queue=1">Support inbox</a>
-              <a href="/review">Payment reviews</a>
-            </div>
-          </section>
-        )}
         <section className="ug-card ug-stack">
           <span className="ak-kicker">
             Vendor access{state ? " · " + state : ""}

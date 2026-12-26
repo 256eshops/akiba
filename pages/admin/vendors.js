@@ -2,14 +2,14 @@ import Head from "next/head";
 import { Header, Footer } from "../../components/Marketplace";
 import VendorForm from "../../components/VendorForm";
 import { member } from "../../lib/db";
-import { canReview } from "../../lib/review";
+import { can } from "../../lib/permissions";
 import { vendorReview } from "../../lib/vendors";
 import { eventTime } from "../../lib/event-format";
 export async function getServerSideProps({ req, res, query }) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
   const user = await member(req);
-  if (!canReview(user)) return { notFound: true };
+  if (!can(user, "vendors")) return { notFound: true };
   const page = Math.min(100000, Math.max(0, parseInt(query.page, 10) || 0));
   const data = await vendorReview(user, String(query.member || ""), page);
   return data ? { props: { user, page, ...data } } : { notFound: true };
@@ -83,7 +83,7 @@ export default function Vendors({
       <Head>
         <title>Vendor review | AKIBA</title>
       </Head>
-      <Header user={user} reviewer />
+      <Header user={user} />
       <main className="ak-wrap ug-page ug-stack ak-support">
         <a href="/account">My account</a>
         <h1>Vendor applications</h1>
@@ -123,9 +123,11 @@ export default function Vendors({
                 <small>
                   {r.listing} · {eventTime(r.created)} EAT
                 </small>
-                <a href={"/support?queue=1#request-" + r.ticket}>
-                  {r.answered ? "Answered" : "Open report"}
-                </a>
+                {can(user, "support") && (
+                  <a href={"/support?queue=1#request-" + r.ticket}>
+                    {r.answered ? "Answered" : "Open report"}
+                  </a>
+                )}
               </article>
             ))}
             {!applications.length && <p>No vendor application on record.</p>}

@@ -1,3 +1,4 @@
+import { can } from "../lib/permissions";
 import { productFile } from "../lib/product-file.mjs";
 import { storeKey } from "../lib/categories";
 import { useState, useEffect, useRef } from "react";
@@ -953,16 +954,21 @@ function Decide({ subject, actions }) {
     </>
   );
 }
-function Review({ cases, wallets, refunds }) {
+function Review({ cases, wallets, refunds, user }) {
   return (
     <section className="ug-page ug-stack">
       <h1>Marketplace review</h1>
-      <a className="ug-link" href="/admin/categories">
-        Manage categories →
-      </a>
-      <a className="ug-link" href="/admin/packages">
-        Manage packages →
-      </a>
+      {can(user, "catalog") && (
+        <>
+          {" "}
+          <a className="ug-link" href="/admin/categories">
+            Manage categories →
+          </a>
+          <a className="ug-link" href="/admin/packages">
+            Manage packages →
+          </a>
+        </>
+      )}
       <h2>Failed ticket refunds</h2>
       {!refunds.length && <p>No refunds need review.</p>}
       {refunds.map((r) => (
