@@ -32,7 +32,7 @@ export default function Shop({
             <a className="btn" href="/products/new">
               New product
             </a>
-            {user.vendorApproved ? (
+            {user.canSell ? (
               <a href="/premium">Promote a product →</a>
             ) : (
               <VerificationNotice user={user} />

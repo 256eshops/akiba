@@ -969,6 +969,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         roles: ["customer", "vendor"],
         vendorStatus: "unverified",
         vendorApproved: false,
+        canSell: false,
       });
       const linked = db
         .prepare("SELECT workos_id FROM members WHERE id=?")
@@ -2925,6 +2926,14 @@ test("Superadmin delegates scoped tools, audits role changes and revokes active 
   await get("/admin/vendors", employee);
   await get("/admin/categories", employee);
   await get("/admin/packages", employee);
+  await get("/admin/settings", owner);
+  assert.equal(await status("/admin/settings", employee), 404);
+  await api(
+    { required: false, previous: true },
+    employee,
+    403,
+    "seller-settings",
+  );
   assert.equal(await status("/support?queue=1", employee), 404);
   await api({ action: "reply" }, employee, 403, "support");
   const applicationId = (await vendor(base, employee, application)).id;
@@ -3105,4 +3114,145 @@ test("One account keeps buyer history, personal drafts, verification status and 
   await post("buy", { id: second }, member);
   assert.equal((await props("/library", signedIn)).rows[0].id, second);
   assert.equal((await props("/library", other)).rows[0].id, id);
+});
+
+test("Admin controls seller publishing and queued payouts without granting approval", async (t) => {
+  const { base, dir, get, post, account, signIn, secret } = await storefront(t);
+  const seller = await signIn("signup", account());
+  const buyer = await signIn("signup", account());
+  const admin = await signIn("login", { email: "review@example.org" });
+  const db = new DatabaseSync(join(dir, "test.sqlite"));
+  t.after(() => db.close());
+  const props = async (path, cookie) =>
+    JSON.parse(
+      (await get(path, cookie)).match(
+        /<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s,
+      )[1],
+    ).props.pageProps;
+  const send = async (path, body, cookie, expected = 200) => {
+    const res = await fetch(base + "/api/" + path, {
+      method: "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    assert.equal(res.status, expected, JSON.stringify(data));
+    return data;
+  };
+  const toggle = (required, cookie = admin, status = 200) =>
+    send(
+      "v1/seller-settings",
+      { required, previous: !required },
+      cookie,
+      status,
+    );
+  const settings = "/admin/settings";
+  assert.equal((await props(settings, admin)).initial, true);
+  assert.equal(
+    (await fetch(base + settings, { headers: { cookie: seller } })).status,
+    404,
+  );
+  await toggle(false, "", 401);
+  await toggle(false, seller, 403);
+  await toggle("false", admin, 400);
+  const product = {
+    title: "Reading guide",
+    body: "My book",
+    price: "1000",
+    category: "books",
+    published: "on",
+  };
+  await post("save", product, seller, 403);
+  await toggle(false);
+  await toggle(false, admin, 409);
+  assert.equal((await props(settings, admin)).initial, false);
+  const { user } = await props("/account", seller);
+  assert.equal(user.vendorApproved, false);
+  assert.equal(user.canSell, true);
+  assert.equal(user.vendorStatus, "unverified");
+  assert.match(
+    await get("/account", seller),
+    /Seller verification is optional/,
+  );
+  assert.doesNotMatch(await get("/account", seller), /Approved vendor/);
+  assert.doesNotMatch(
+    await get("/dashboard", seller),
+    /Verify your details to publish/,
+  );
+  await post("save", product, seller);
+  const listing = (await props("/products", seller)).rows[0].id;
+  await post("buy", { id: listing }, buyer);
+  const time = (h) =>
+    new Date(Date.now() + h * 3600000).toISOString().slice(0, 16);
+  const event = {
+    title: "Book launch",
+    organizer: "Authors",
+    venue: "Kampala",
+    description: "Reading",
+    contact: "books@example.org",
+    starts: time(27),
+    ends: time(29),
+    capacity: 5,
+    types: [{ name: "Entry", price: 5000, capacity: 5 }],
+    publish: true,
+  };
+  const live = await send("events/save", event, seller);
+  assert.equal(live.state, "published");
+  const charge = randomUUID();
+  db.prepare(
+    "INSERT INTO ak_wallets(member,handle,phone,network,display_name,created) VALUES(?,'books','256771230001','mtn','Test',?)",
+  ).run(user.id, Date.now());
+  db.prepare(
+    "INSERT INTO ak_orders(id,owner,product,browser,buyer_name,phone,network,tier,asset,stage,total,amount,mode,status,created,request_key) VALUES(?,?,?,'','Buyer','256771230002','mtn','Book','','full',5000,5000,'local','paid',?,?)",
+  ).run(charge, user.id, listing, Date.now(), randomUUID());
+  db.prepare("INSERT INTO ak_licenses VALUES(?,?,0,?)").run(
+    randomUUID(),
+    charge,
+    Date.now(),
+  );
+  db.prepare(
+    "INSERT INTO ak_transfers VALUES(?,?,?,'creator',4500,'256771230001','mtn','queued',0,0)",
+  ).run(randomUUID(), charge, user.id);
+  const payout = async () => {
+    const res = await fetch(base + "/api/v1/reconcile", {
+      headers: { authorization: "Bearer " + secret },
+    });
+    assert.equal(res.status, 200);
+    return db
+      .prepare("SELECT status FROM ak_transfers WHERE order_id=?")
+      .get(charge).status;
+  };
+  const paidReady = async () =>
+    (await props("/events/" + live.id, buyer)).event.paidReady;
+  assert.equal(await paidReady(), true);
+  await toggle(true);
+  assert.equal(await paidReady(), false);
+  assert.equal((await props("/account", seller)).user.canSell, false);
+  await post("save", product, seller, 403);
+  await post("buy", { id: listing }, buyer, 403);
+  await send("events/save", event, seller, 403);
+  assert.equal(await payout(), "queued");
+  await toggle(false);
+  db.prepare("UPDATE ak_wallets SET suspended=1 WHERE member=?").run(user.id);
+  assert.equal(await payout(), "queued");
+  db.prepare("UPDATE ak_wallets SET suspended=0 WHERE member=?").run(user.id);
+  assert.equal(await payout(), "paid");
+  assert.equal(
+    db
+      .prepare(
+        "SELECT count(*) AS n FROM ak_reviews WHERE action='seller-verification' AND reviewer=?",
+      )
+      .get((await props("/account", admin)).user.id).n,
+    3,
+  );
+  const { id } = await vendor(base, seller, application);
+  await vendor(base, admin, { ...decision, id });
+  await vendor(base, admin, {
+    action: "suspend",
+    id,
+    note: "Paused for review",
+  });
+  assert.equal((await props("/account", seller)).user.canSell, false);
+  await post("save", product, seller, 403);
+  await send("events/save", event, seller, 403);
 });

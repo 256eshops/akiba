@@ -63,7 +63,7 @@ export function EventEditor({ event: e, wallet, user, mode }) {
           "Your event was saved as a draft. Open Manage events to publish it.",
         );
       location.assign(
-        user.vendorApproved ? "/events/" + id + "/manage" : "/dashboard",
+        user.canSell ? "/events/" + id + "/manage" : "/dashboard",
       );
     });
   }
@@ -85,9 +85,7 @@ export function EventEditor({ event: e, wallet, user, mode }) {
     >
       <h1>{e ? "Edit event" : "Create an event"}</h1>
       <p>
-        {user.vendorApproved
-          ? "Save a private draft or publish to Events. "
-          : ""}
+        {user.canSell ? "Save a private draft or publish to Events. " : ""}
         Dates and times use East Africa Time (UTC+3).
       </p>
       <VerificationNotice user={user} />
@@ -257,7 +255,7 @@ export function EventEditor({ event: e, wallet, user, mode }) {
       </section>
       {types.some((t) => Number(t.price) > 0) && (
         <div className="ug-note">
-          {user.vendorApproved && (mode === "disabled" || !wallet) && (
+          {user.canSell && (mode === "disabled" || !wallet) && (
             <p>
               You can publish the event now. Paid tickets will open once Mobile
               Money is available and your payout wallet is linked. Free tickets
@@ -275,14 +273,14 @@ export function EventEditor({ event: e, wallet, user, mode }) {
       {error}
       <div className="ug-row">
         <button
-          className={user.vendorApproved ? "ug-link" : "ak-cta"}
+          className={user.canSell ? "ug-link" : "ak-cta"}
           type="button"
           onClick={(evt) => save(evt.currentTarget.form, false)}
           disabled={busy}
         >
           Save draft
         </button>
-        {user.vendorApproved && (
+        {user.canSell && (
           <Button
             type="button"
             onClick={(evt) => save(evt.currentTarget.form, true)}
@@ -333,7 +331,7 @@ export function ManageList(props) {
           <When event={e} />
           <span className="ug-link">
             {e.mine
-              ? !props.user.vendorApproved && e.state === "draft"
+              ? !props.user.canSell && e.state === "draft"
                 ? "Edit draft"
                 : "Dashboard"
               : "Open check-in"}

@@ -15,6 +15,7 @@ import {
   ChartColumn,
   ShieldCheck,
   KeyRound,
+  Settings,
   History,
   ArrowUpRight,
   Menu,
@@ -38,6 +39,7 @@ export const icons = {
   sales: ChartColumn,
   review: ShieldCheck,
   roles: KeyRound,
+  settings: Settings,
   activity: History,
 };
 function AdminNav({ user, section, close }) {

@@ -1,3 +1,4 @@
+import { verificationRequired } from "../lib/seller-settings";
 import { ArrowRight, Check, Megaphone } from "lucide-react";
 import { Header, Footer } from "../components/Marketplace";
 import ShareHead from "../components/ShareHead";
@@ -13,13 +14,14 @@ export async function getServerSideProps({ req, res }) {
     props: {
       user,
       origin: shareOrigin(req.headers),
+      required: await verificationRequired(),
       offers: await plans(),
       enabled:
         Object.values(methods()).some(Boolean) && (await promotionsReady()),
     },
   };
 }
-export default function Sell({ user, origin, offers, enabled }) {
+export default function Sell({ user, origin, offers, enabled, required }) {
   return (
     <div className="akiba">
       <ShareHead
@@ -32,9 +34,10 @@ export default function Sell({ user, origin, offers, enabled }) {
       <main className="ak-wrap ak-selling">
         <h1>Sell on AKIBA</h1>
         <p>
-          Use your AKIBA account to shop, sell products and host events. Save
-          drafts right away and verify your seller details to publish and get
-          paid.
+          Use your AKIBA account to shop, sell products and host events.{" "}
+          {required
+            ? "Save drafts right away and verify your seller details to publish and get paid."
+            : "Sign in to start publishing. Connect a payout account to get paid."}
         </p>
         <div className="ug-row ak-seller-entry">
           {user ? (
@@ -46,7 +49,7 @@ export default function Sell({ user, origin, offers, enabled }) {
             >
               {user.vendorStatus === "suspended"
                 ? "View account"
-                : user.vendorApproved
+                : user.canSell
                   ? "Vendor dashboard"
                   : "Start selling"}{" "}
               <ArrowRight size={18} />
@@ -103,14 +106,14 @@ export default function Sell({ user, origin, offers, enabled }) {
               <a
                 className="ak-cta"
                 href={
-                  user && !user.vendorApproved
+                  user && !user.canSell
                     ? "/account?apply=1"
                     : user
                       ? "/premium"
                       : "/login?next=/premium"
                 }
               >
-                {user && !user.vendorApproved
+                {user && !user.canSell
                   ? "Check seller verification"
                   : user
                     ? "Choose a product"

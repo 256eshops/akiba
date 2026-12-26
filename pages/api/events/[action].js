@@ -72,7 +72,7 @@ export default async function handler(req, res) {
       );
     if (["save", "manage"].includes(action))
       check(
-        user.vendorApproved ||
+        user.canSell ||
           (action === "save" &&
             body.publish === false &&
             user.roles.includes("vendor")),

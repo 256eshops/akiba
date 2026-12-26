@@ -20,7 +20,7 @@ export async function getServerSideProps({ req, res, query: q }) {
     return {
       redirect: { destination: "/login?next=/premium", permanent: false },
     };
-  if (!user.vendorApproved)
+  if (!user.canSell)
     return { redirect: { destination: "/account?apply=1", permanent: false } };
   const ready = await promotionsReady();
   const products = await query(

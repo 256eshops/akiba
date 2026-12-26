@@ -245,14 +245,14 @@ export default function ProductEditor({
   const unavailable = !stores.length || !!wallet?.suspended;
   const paused = mode === "disabled";
   const canPublish =
-    user.vendorApproved && mobile && !unavailable && (paused || linked);
+    user.canSell && mobile && !unavailable && (paused || linked);
   const membership = kind === "membership";
   function save(e) {
     e.preventDefault();
     if (busy) return;
     const form = e.currentTarget;
     const publish =
-      user.vendorApproved &&
+      user.canSell &&
       (!mobile || canPublish) &&
       e.nativeEvent.submitter?.name !== "saveDraft";
     if (!publish) {
@@ -366,7 +366,7 @@ export default function ProductEditor({
               {membership
                 ? "Monthly memberships are billed in USD."
                 : shillings
-                  ? user.vendorApproved && paused && !unavailable
+                  ? user.canSell && paused && !unavailable
                     ? mobile
                       ? "You can publish your listing now. Mobile Money checkout is paused."
                       : "Enter 0 for free access or at least UGX 1,000 for a paid listing."
@@ -491,24 +491,24 @@ export default function ProductEditor({
             <label>
               {selectedFile || p.filename
                 ? "Buyer instructions (optional)"
-                : user.vendorApproved
+                : user.canSell
                   ? "Content or upload a file above"
                   : "Buyer content (optional for drafts)"}
               <textarea
                 name="body"
-                required={user.vendorApproved && !selectedFile && !p.filename}
+                required={user.canSell && !selectedFile && !p.filename}
                 rows="3"
                 defaultValue={p.body}
                 placeholder="Content delivered after purchase"
               />
             </label>
-            {user.vendorApproved && (
+            {user.canSell && (
               <Button type="submit" disabled={busy}>
                 {p.published ? "Save changes" : "Publish product"}
               </Button>
             )}
             <button
-              className={!user.vendorApproved ? "ak-cta" : ""}
+              className={!user.canSell ? "ak-cta" : ""}
               type="submit"
               name="saveDraft"
               formNoValidate
@@ -539,7 +539,7 @@ export default function ProductEditor({
                     {paused ? "Publish listing" : "Publish and get share link"}
                   </Button>
                 </>
-              ) : !user.vendorApproved ? null : unavailable ? (
+              ) : !user.canSell ? null : unavailable ? (
                 <small>
                   {wallet?.suspended
                     ? "Your wallet is suspended. Publishing is paused."
@@ -566,7 +566,7 @@ export default function ProductEditor({
         {error}
         {progress && <span role="status">{progress}</span>}
       </Form>
-      {user.vendorApproved && mobile && !paused && !unavailable && !linked && (
+      {user.canSell && mobile && !paused && !unavailable && !linked && (
         <div id="payout-wallet">
           <Connect mode={mode} onLinked={() => setLinked(true)} />
         </div>
