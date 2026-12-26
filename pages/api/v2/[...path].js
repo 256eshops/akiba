@@ -51,7 +51,7 @@ export default async function handler(req, res) {
       },
     });
   }
-  if (!user.vendorApproved && ["products", "sales"].includes(resource))
+  if (!user.canSell && ["products", "sales"].includes(resource))
     return fail(403, "Vendor approval required.");
   if (resource === "products") {
     const rows = await query(

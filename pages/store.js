@@ -49,7 +49,7 @@ const settings = [
 ];
 export default function Store(props) {
   const { view, user } = props;
-  const menu = user?.vendorApproved
+  const menu = user?.canSell
     ? vendorMenu
     : [
         ["Vendor dashboard", "/dashboard"],

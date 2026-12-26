@@ -85,7 +85,7 @@ export function Header({ user, view }) {
   const suspended = user?.vendorStatus === "suspended";
   const selling =
     user &&
-    (user.vendorApproved ||
+    (user.canSell ||
       ["dashboard", "edit", "create", "products"].includes(view));
   const create = suspended
     ? "/account"
@@ -114,9 +114,7 @@ export function Header({ user, view }) {
           <Brand />
           <nav aria-label="Marketplace">{nav}</nav>
           <div className="ak-actions">
-            {user?.vendorApproved && (
-              <SaleAlerts key={user.id} member={user.id} />
-            )}
+            {user?.canSell && <SaleAlerts key={user.id} member={user.id} />}
             <a
               className="ak-cart"
               href="/checkout"
@@ -150,7 +148,7 @@ export function Header({ user, view }) {
                           <a href="/dashboard">Vendor dashboard</a>
                           <a href="/products">My products</a>
                           <a href="/events/manage">My events</a>
-                          {user.vendorApproved ? (
+                          {user.canSell ? (
                             <a href="/premium">Premium promotions</a>
                           ) : (
                             <a href="/account?apply=1">Seller verification</a>
@@ -160,9 +158,7 @@ export function Header({ user, view }) {
                       <StaffLinks user={user} />
                       <a href="/support">Get support</a>
                       <a href="/wallet">Mobile Money wallet</a>
-                      {user.vendorApproved && (
-                        <a href="/profile">My seller profile</a>
-                      )}
+                      {user.canSell && <a href="/profile">My seller profile</a>}
                       <a href="/settings">Settings</a>
                       <Form action="logout" label="Log out" />
                     </>

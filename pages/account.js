@@ -173,7 +173,7 @@ export default function Account({ user, application, apply, name, phone }) {
         <span className="ak-kicker">My AKIBA account</span>
         <h1>{name || "My account"}</h1>
         <p>Verified email · {user.email}</p>
-        {apply && !user.vendorApproved && (!state || state === "rejected") ? (
+        {apply && !user.canSell && (!state || state === "rejected") ? (
           <section className="ug-card ug-stack">
             <a href="/dashboard" className="ug-link">
               ← Vendor dashboard
@@ -195,7 +195,7 @@ export default function Account({ user, application, apply, name, phone }) {
                 <a href="/dashboard">
                   <Store size={23} />
                   <span>
-                    {user.vendorApproved ? "Vendor dashboard" : "Start selling"}
+                    {user.canSell ? "Vendor dashboard" : "Start selling"}
                     <small>Products and events</small>
                   </span>
                   <ArrowRight size={18} />
@@ -235,7 +235,19 @@ export default function Account({ user, application, apply, name, phone }) {
               {state && state !== "approved" && application.note && (
                 <p className="ug-note">{application.note}</p>
               )}
-              {user.vendorApproved ? (
+              {user.canSell && !user.vendorApproved ? (
+                <>
+                  <h2>Seller verification is optional</h2>
+                  <p>
+                    You can publish products and events now. Connect a payout
+                    account to receive payments.
+                  </p>
+                  <div className="ug-row">
+                    <a href="/wallet">Mobile Money wallet</a>
+                    <a href="/payouts">Stripe payouts</a>
+                  </div>
+                </>
+              ) : user.vendorApproved ? (
                 <>
                   <h2>Approved vendor</h2>
 

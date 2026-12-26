@@ -79,7 +79,7 @@ export default async function handler(req, res) {
   }
   if (!user) return go("/login");
   if (
-    !user.vendorApproved &&
+    !user.canSell &&
     !(
       action === "save" &&
       user.roles.includes("vendor") &&

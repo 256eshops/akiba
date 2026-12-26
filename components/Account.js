@@ -62,7 +62,7 @@ export default function Account({
         <Cards rows={rows} referrer={referrer} />
       </>
     );
-  if (!user.vendorApproved)
+  if (!user.canSell)
     return (
       <>
         <h1>Account settings</h1>
