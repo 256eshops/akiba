@@ -1,3 +1,4 @@
+import { SellerHome } from "../components/SellerHome";
 import { Menu, ChevronDown } from "lucide-react";
 import { StoreHead } from "../components/ShareHead";
 import { load } from "../lib/store";
@@ -10,7 +11,7 @@ import Marketplace, { Header, Footer } from "../components/Marketplace";
 export async function getServerSideProps(ctx) {
   return load(ctx);
 }
-const menu = [
+const vendorMenu = [
   ["Vendor dashboard", "/dashboard"],
   ["My products", "/products"],
   ["My events", "/events/manage"],
@@ -48,6 +49,24 @@ const settings = [
 ];
 export default function Store(props) {
   const { view, user } = props;
+  const menu = user?.vendorApproved
+    ? vendorMenu
+    : [
+        ["Vendor dashboard", "/dashboard"],
+        ["My products", "/products"],
+        ["My events", "/events/manage"],
+        ["Seller verification", "/account?apply=1"],
+        ["Support", "/support"],
+        ["My account", "/account"],
+      ];
+  if (props.drafts)
+    return (
+      <div className="akiba">
+        <StoreHead {...props} title="Vendor dashboard | AKIBA" />
+        <Header view="dashboard" user={user} />
+        <SellerHome {...props} />
+      </div>
+    );
   if (view === "review")
     return (
       <Admin user={user} section="review" title="Marketplace review">
@@ -96,7 +115,7 @@ export default function Store(props) {
     "wishlists",
   ].includes(view);
   const seller =
-    user &&
+    user?.roles.includes("vendor") &&
     !["checkout", "creator", "library", "wishlists", "charge"].includes(view);
   const Component = account ? Account : shop ? Shop : Business;
   return (

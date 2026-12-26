@@ -80,7 +80,7 @@ export async function eventTests(
       );
       await call("save", { ...info, id, flyer: "bad" }, owner, 400);
       assert.equal((await visit(path, buyer)).status, 404);
-      assert.equal((await visit(path + "/manage", buyer)).status, 307);
+      assert.equal((await visit(path + "/manage", buyer)).status, 404);
       await call("save", { ...info, id }, buyer, 403);
       await call("save", { ...info, id, ends: time(1) }, owner, 400);
       await call("save", { ...info, id, opens: time(1), keepImage: true });

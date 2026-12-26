@@ -1,3 +1,4 @@
+import { VerificationNotice } from "./SellerHome";
 import { ugx } from "../lib/market";
 import ProductEditor from "./ProductEditor";
 import { money, unit, total } from "../lib/price";
@@ -31,7 +32,11 @@ export default function Shop({
             <a className="btn" href="/products/new">
               New product
             </a>
-            <a href="/premium">Promote a product →</a>
+            {user.vendorApproved ? (
+              <a href="/premium">Promote a product →</a>
+            ) : (
+              <VerificationNotice user={user} />
+            )}
           </div>
         )}
         <Cards
@@ -57,7 +62,9 @@ export default function Shop({
       </>
     );
   if (view === "edit" || view === "create")
-    return <ProductEditor key={p.id || "new"} product={p} {...props} />;
+    return (
+      <ProductEditor key={p.id || "new"} product={p} user={user} {...props} />
+    );
   if (view === "checkout") {
     if (unavailable)
       return (

@@ -44,12 +44,14 @@ export default async function handler(req, res) {
     return ok({
       user: {
         ...user,
+        // Existing API clients use this field to check approval.
+        vendor: user.vendorApproved,
         ...profile,
         profile_url: origin() + "/creator/" + user.id,
       },
     });
   }
-  if (!user.vendor && ["products", "sales"].includes(resource))
+  if (!user.vendorApproved && ["products", "sales"].includes(resource))
     return fail(403, "Vendor approval required.");
   if (resource === "products") {
     const rows = await query(

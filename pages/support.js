@@ -164,7 +164,9 @@ export default function Support({
           </a>
         )}
       </div>
-      {!queue && <h1>{user.vendor ? "Vendor support" : "Customer support"}</h1>}
+      {!queue && (
+        <h1>{user.vendorApproved ? "Vendor support" : "Customer support"}</h1>
+      )}
       {!queue && (
         <>
           <p>
