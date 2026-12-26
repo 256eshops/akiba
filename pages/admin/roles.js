@@ -1,6 +1,5 @@
-import Head from "next/head";
+import Admin from "../../components/admin/Layout";
 import { useState } from "react";
-import { Header, Footer } from "../../components/Marketplace";
 import { useAction } from "../../components/Uganda";
 import { member } from "../../lib/db";
 import { can, roleNames, staffRoles } from "../../lib/permissions";
@@ -92,7 +91,9 @@ function Edit({ person }) {
         roles,
         reason,
       });
-      location.replace(link(person.id) + "&version=" + saved.version + "#changes");
+      location.replace(
+        link(person.id) + "&version=" + saved.version + "#changes",
+      );
     });
   }
   return (
@@ -162,15 +163,10 @@ function Edit({ person }) {
 }
 export default function Roles({ user, people, selected, history, page, more }) {
   return (
-    <div className="akiba">
-      <Head>
-        <title>Manage user roles | AKIBA</title>
-      </Head>
-      <Header user={user} />
-      <main className="ak-wrap ug-page ug-stack ak-support">
-        <a href="/account">← My account</a>
+    <Admin user={user} section="roles" title="Manage user roles">
+      <div className="ug-stack ak-support">
         <span className="ak-kicker">Superadmin</span>
-        <h1>Manage user roles</h1>
+
         {selected ? (
           <>
             <a href="/admin/roles">All users</a>
@@ -224,8 +220,7 @@ export default function Roles({ user, people, selected, history, page, more }) {
             </article>
           ))}
         </section>
-      </main>
-      <Footer />
-    </div>
+      </div>
+    </Admin>
   );
 }

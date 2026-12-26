@@ -42,7 +42,7 @@ export default async function handler(req, res) {
     if (action === "cover") {
       check(["GET", "HEAD"].includes(req.method), "Method not allowed.", 405);
       const [row] = await query(
-        "SELECT c.content,e.owner,e.state,EXISTS(SELECT 1 FROM ak_vendor_applications v WHERE v.member=e.owner AND v.state='suspended') AS blocked FROM ak_event_covers c JOIN ak_events e ON e.id=c.event_id WHERE c.id=$1",
+        "SELECT c.content,e.owner,e.state,(EXISTS(SELECT 1 FROM ak_vendor_applications v WHERE v.member=e.owner AND v.state='suspended') OR EXISTS(SELECT 1 FROM ak_runtime WHERE name='hold:events:'||e.id)) AS blocked FROM ak_event_covers c JOIN ak_events e ON e.id=c.event_id WHERE c.id=$1",
         id,
       );
       check(

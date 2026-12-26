@@ -1,8 +1,10 @@
+import { adminAction } from "../../../lib/admin";
 import { staffAction } from "../../../lib/staff";
 import {
   vendorAction,
   approvalMessage,
   productHistory,
+  onHold,
   lockVendor,
 } from "../../../lib/vendors";
 import { supportAction } from "../../../lib/support";
@@ -118,6 +120,7 @@ export default async function handler(req, res) {
       );
     }
     const user = await member(req);
+    if (action === "admin") return res.json(await adminAction(user, body));
     if (action === "staff") return res.json(await staffAction(user, body));
     if (action === "vendor") return res.json(await vendorAction(user, body));
     if (
@@ -170,6 +173,11 @@ export default async function handler(req, res) {
         }
         await transaction(async (run) => {
           check(await lockVendor(run, user.id), approvalMessage, 403);
+          check(
+            !(await onHold(run, "products", String(body.id))),
+            "This listing is under review.",
+            403,
+          );
           const changed = await run(
             "UPDATE products SET published=$1 WHERE owner=$2 AND id=$3 AND id IN (SELECT product FROM ak_listings WHERE preview<>'') AND NOT EXISTS(SELECT 1 FROM ak_orders o JOIN ak_disputes d ON d.order_id=o.id WHERE o.product=$3 AND d.status='upheld') RETURNING id",
             body.publish === true ? 1 : 0,

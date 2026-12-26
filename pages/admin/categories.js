@@ -1,7 +1,6 @@
-import Head from "next/head";
+import Admin from "../../components/admin/Layout";
 import { useMemo, useState } from "react";
 import { ChevronRight, FolderTree, Plus, Star } from "lucide-react";
-import { Header } from "../../components/Marketplace";
 import { categoryDashboard } from "../../lib/category-admin";
 import { can } from "../../lib/permissions";
 import { member } from "../../lib/db";
@@ -144,15 +143,9 @@ export default function AdminCategories({
     }));
   }
   return (
-    <div className="akiba">
-      <Head>
-        <title>Manage categories | AKIBA</title>
-      </Head>
-      <Header user={user} view="review" />
-      <main className="ak-wrap ca-page">
-        <a href="/account">Staff tools</a>
+    <Admin user={user} section="categories">
+      <div className="ca-page">
         <div className="ak-heading">
-          <h1>Categories</h1>
           <a className="ak-cta" href={base}>
             <Plus size={18} />
             New category
@@ -415,7 +408,7 @@ export default function AdminCategories({
             </form>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </Admin>
   );
 }

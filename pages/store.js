@@ -1,6 +1,7 @@
 import { Menu, ChevronDown } from "lucide-react";
 import { StoreHead } from "../components/ShareHead";
 import { load } from "../lib/store";
+import Admin from "../components/admin/Layout";
 import Uganda from "../components/Uganda";
 import Shop from "../components/Shop";
 import Business from "../components/Business";
@@ -47,9 +48,14 @@ const settings = [
 ];
 export default function Store(props) {
   const { view, user } = props;
+  if (view === "review")
+    return (
+      <Admin user={user} section="review" title="Marketplace review">
+        <Uganda {...props} />
+      </Admin>
+    );
   if (
     [
-      "review",
       "wallet",
       "vault",
       "home",
@@ -64,7 +70,7 @@ export default function Store(props) {
         <StoreHead {...props} title={rowsTitle(props)} />
         <Header {...{ view, user }} />
         <main className="ak-wrap">
-          {["review", "wallet", "vault"].includes(view) ? (
+          {["wallet", "vault"].includes(view) ? (
             <Uganda {...props} />
           ) : (
             <Marketplace {...props} />
