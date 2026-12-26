@@ -42,11 +42,13 @@ export default async function handler(req, res) {
     if (action === "cover") {
       check(["GET", "HEAD"].includes(req.method), "Method not allowed.", 405);
       const [row] = await query(
-        "SELECT c.content,e.owner,e.state FROM ak_event_covers c JOIN ak_events e ON e.id=c.event_id WHERE c.id=$1",
+        "SELECT c.content,e.owner,e.state,EXISTS(SELECT 1 FROM ak_vendor_applications v WHERE v.member=e.owner AND v.state='suspended') AS blocked FROM ak_event_covers c JOIN ak_events e ON e.id=c.event_id WHERE c.id=$1",
         id,
       );
       check(
-        row && (row.state !== "draft" || (await member(req))?.id === row.owner),
+        row &&
+          !row.blocked &&
+          (row.state !== "draft" || (await member(req))?.id === row.owner),
         "Image unavailable.",
         404,
       );
@@ -68,6 +70,8 @@ export default async function handler(req, res) {
         "Invalid request.",
         403,
       );
+    if (["save", "manage"].includes(action))
+      check(user.vendor, "Apply for vendor access in My account.", 403);
     if (action === "save") return res.json(await saveEvent(user, body));
     if (action === "reserve") return res.json(await reserve(user, body));
     if (action === "manage") return res.json(await changeEvent(user, body));

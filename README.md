@@ -12,7 +12,25 @@ Before deployment, apply [the events migration](supabase/migrations/202606030000
 
 [Browse all categories](/discover?categories=all) searches the original 365 category paths alongside six local stores and their subcategories. A parent includes its descendants. Use Filters to narrow by product type, language, seller verification, price and currency. A range uses UGX unless USD is selected. Price ordering groups results by currency. Language and verification apply to listings with that information.
 
-[Start selling](/sell) opens the seller page. [Create a vendor account](/signup?next=/dashboard) and [Sign in](/login?next=/dashboard) use WorkOS and return sellers to their [vendor dashboard](/dashboard). Existing members use their existing account. For AKIBA production, register `https://akiba.agents256.com/api/auth/callback` and set `APP_URL=https://akiba.agents256.com`. If Vercel supplies the older `akibaug.vercel.app` production alias, sign-in starts on the custom domain before setting its cookie. Other deployments use their configured origin.
+[Create account](/signup) starts WorkOS email verification. New identities coming through either registration or sign-in confirm a name and the terms before AKIBA creates a customer account. The private registration token expires after ten minutes and works once. Existing verified members keep their ID, purchase history and tickets.
+
+Apply the [support migration](supabase/migrations/20261226103547_vendor_support.sql) and then [vendor access migration](supabase/migrations/20261226142157_vendor_access.sql) before deploying. Set `AKIBA_REVIEWERS` to a comma-separated list of trusted staff email addresses and verify reviewer access before inviting sellers. Without a reviewer, applications remain pending. Keep all five new tables private.
+
+| Access | How it is granted | Scope |
+| --- | --- | --- |
+| Customer | Verified account | Purchases, tickets, reports, support, vendor application |
+| Vendor | An independent reviewer approves a customer application | Seller dashboard, product and event publication, eligible payouts and promotions |
+| Product editor | Vendor approval plus a current invitation to a seller’s team | Assigned products only, while both parties retain approval |
+| Door staff | Explicit event invitation to a verified email | Admission checks for that event |
+| Reviewer | Verified staff account listed in `AKIBA_REVIEWERS` | Vendor checks, content reports, support, payments, categories and packages. No self-approval. |
+
+Customers apply from [My account](/account). Existing sellers must also apply. No one is automatically approved. Existing listings stay visible, but approval is required for new paid sales, creator payouts and publishing. Existing buyers retain their purchases. Affiliate wallet access remains separate.
+
+Review [applications](/admin/vendors) using an independent secure identity check. Verify the applicant, business authority if applicable, contact details and ownership of the proposed payout method. Save only the verification case reference. Never request ID images, credentials or PINs through the form or support. The app records the reviewer, timestamp and decision. Rejected applicants can apply again. A UGX payout needs the approved number and the OTP-linked wallet. Stripe still verifies its connected account. A manual review does not automatically verify government records or establish regulatory compliance.
+
+Product and event reports in the [support inbox](/support?queue=1) record the listing, owner and last recorded publisher or file editor. An optional order must match the reporting account and listing. Older listings may have no publisher log. Reviewers can suspend an approved vendor, hiding products and pausing published events. Process appeals through support. Suspension does not reverse transactions already sent to a provider, cancel existing Stripe subscriptions, or automatically refund tickets. Review affected orders separately. There is no automated content scanner.
+
+For AKIBA production, register `https://akiba.agents256.com/api/auth/callback` and set `APP_URL=https://akiba.agents256.com`. If Vercel supplies the older `akibaug.vercel.app` production alias, sign-in starts on the custom domain before setting its cookie. Other deployments use their configured origin.
 
 The vendor dashboard shows product performance, event drafts, confirmed ticket bookings and separate USD and UGX sales totals. An organizer can make an event public before linking a wallet. Paid tickets require both Mobile Money and an active organizer wallet. Free bookings still work while payments are unavailable.
 
@@ -67,7 +85,7 @@ AKIBA connects a creator's WhatsApp audience to paid files, a buyer vault and a 
 ### Try a sale locally
 
 1. Configure WorkOS as described below. With database URLs unset, run `AKIBA_SIMULATOR=1 SQLITE_FILE=uganda-demo.sqlite npm run dev`. The simulator runs only on local SQLite and uses fictional transactions. Never place production data in this file.
-2. Visit `/create`. Sign in, select MTN or Airtel, enter a fictional number, use the displayed test code and choose a handle. Publish a Scholar PDF in whole shillings or supply three Build packages. A public audio introduction can be up to 60 seconds and 2 MiB. Packaging, rights, construction approvals, consultations and fulfillment of non-file services are the seller's responsibility.
+2. Register a test customer, apply at `/account` and approve with a different test reviewer. Visit `/create`, select MTN or Airtel, enter a fictional number, use the displayed test code and choose a handle. Publish a Scholar PDF in whole shillings or supply three Build packages. A public audio introduction can be up to 60 seconds and 2 MiB. Packaging, rights, construction approvals, consultations and fulfillment of non-file services are the seller's responsibility.
 3. Open the share link in another browser with a different test number. Approve or decline the simulated request. Check `/vault` for access and `/wallet` for transfer status. Signed-in orders follow the WorkOS account. Guest orders depend on a 30-day browser cookie. Keep this browser and its cookies through both payments. Use a signed-in account for longer access.
 4. Link another account's wallet to test WhatsApp referrals. A sale of UGX 15,000 allocates 12,000 to the seller and 3,000 to AKIBA. A valid referral pays 1,500 out of AKIBA's share. Integer rounding remainders go to AKIBA. Seller and buyer self-referrals are excluded by account and phone.
 5. Basic plans have an online page viewer. Standard provides a PDF or ZIP. Premium provides a ZIP. When enabled, the Premium 30% installment unlocks the first Basic page and the remaining 70% unlocks the archive. Direct PDF deliveries are stamped on every page. ZIP contents and audio are delivered unchanged. The app does not verify archive contents or enforce professional licensing.

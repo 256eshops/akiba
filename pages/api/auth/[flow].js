@@ -25,12 +25,52 @@ function destination({ next, product }) {
   )
     return next;
   if (next === "/checkout") return "/checkout" + (id ? "?id=" + id : "");
-  return id ? "/l/" + id : "/dashboard";
+  return id ? "/l/" + id : "/account";
 }
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
+  if (req.query.flow === "register") {
+    if (req.method !== "POST") return res.status(405).end();
+    if (
+      req.headers.origin &&
+      new URL(req.headers.origin).host !== req.headers.host
+    )
+      return res.status(403).end();
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    if (
+      !name ||
+      name.length > 100 ||
+      /[\x00-\x1F]/.test(name) ||
+      req.body.accept !== "yes"
+    )
+      return res.status(400).send("Enter your name and accept the terms.");
+    const [record] = await query(
+      "DELETE FROM ak_registrations WHERE token=$1 AND expires>$2 RETURNING *",
+      digest(req.cookies.registration || ""),
+      Date.now(),
+    );
+    if (!record) return res.redirect(303, "/signup?expired=1");
+    const auth = await authenticateSession(record.sealed);
+    if (
+      !auth?.authenticated ||
+      !auth.user.emailVerified ||
+      auth.user.email.toLowerCase() !== record.email
+    )
+      return res.redirect(303, "/signup?expired=1");
+    if (
+      !(await startSession(
+        req,
+        res,
+        auth,
+        auth.sealedSession || record.sealed,
+        name,
+      ))
+    )
+      return res.status(409).send("This email is linked to another account.");
+    return res.redirect(303, record.destination);
+  }
   if (req.method !== "GET") return res.status(405).end();
   const { flow, code, state } = req.query;
   if (!["login", "signup", "callback"].includes(flow))
@@ -71,7 +111,9 @@ export default async function handler(req, res) {
         if (typeof req.query[key] === "string") params.set(key, req.query[key]);
       return res.redirect(
         303,
-        origin + "/" + flow + (params.size ? "?" + params : ""),
+        origin +
+          (flow === "signup" ? "/api/auth/signup" : "/login") +
+          (params.size ? "?" + params : ""),
       );
     }
     const pkce = await kit.getAuthorizationUrlWithPKCE({
@@ -131,6 +173,34 @@ export default async function handler(req, res) {
     return res
       .status(403)
       .send("Verify your email with WorkOS before signing in.");
+  // A verified identity alone is not an AKIBA registration.
+  const email = auth.user.email.toLowerCase();
+  const [known] = await query(
+    "SELECT id FROM members WHERE workos_id=$1 OR email=$2",
+    auth.user.id,
+    email,
+  );
+  if (!known) {
+    const token = randomUUID();
+    await query(
+      "DELETE FROM ak_registrations WHERE expires<=$1 OR token=$2",
+      Date.now(),
+      digest(req.cookies.registration || ""),
+    );
+    await query(
+      "INSERT INTO ak_registrations VALUES($1,$2,$3,$4,$5)",
+      digest(token),
+      email,
+      auth.sealedSession || sealedSession,
+      pending.destination,
+      Date.now() + 600000,
+    );
+    res.setHeader("Set-Cookie", [
+      authCookie("auth_flow", "", 0),
+      authCookie("registration", token, 600),
+    ]);
+    return res.redirect(303, "/signup?finish=1");
+  }
   if (
     !(await startSession(req, res, auth, auth.sealedSession || sealedSession))
   )

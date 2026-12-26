@@ -20,6 +20,8 @@ export async function getServerSideProps({ req, res, query: q }) {
     return {
       redirect: { destination: "/login?next=/premium", permanent: false },
     };
+  if (!user.vendor)
+    return { redirect: { destination: "/account?apply=1", permanent: false } };
   const ready = await promotionsReady();
   const products = await query(
     `SELECT p.id,p.title FROM products p LEFT JOIN details d ON p.id=d.product
