@@ -2630,3 +2630,130 @@ test("Vendor decisions, content reports, privacy and immediate suspension", asyn
   assert.match(await get("/account", seller), /Review of reported content/);
   assert.match(await get(reviewPath, admin), /vendor-suspended/);
 });
+
+test("Superadmin delegates scoped tools, audits role changes and revokes active sessions", async (t) => {
+  const { dir, base, signIn, get, post, account, legacy } = await storefront(t);
+  const owner = await signIn("signup", account());
+  const employee = await signIn("signup", { email: "review@example.org" });
+  const other = await signIn("signup", account());
+  const db = new DatabaseSync(join(dir, "test.sqlite"));
+  t.after(() => db.close());
+  const props = async (path, cookie) =>
+    JSON.parse(
+      (await get(path, cookie)).match(
+        /<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s,
+      )[1],
+    ).props.pageProps;
+  const status = async (path, cookie) =>
+    (await fetch(base + path, { headers: { cookie }, redirect: "manual" }))
+      .status;
+  const api = async (body, cookie = owner, expected = 200, path = "staff") => {
+    const res = await fetch(base + "/api/v1/" + path, {
+      method: "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    assert.equal(res.status, expected, JSON.stringify(data));
+    return data;
+  };
+  const root = (await props("/account", owner)).user;
+  const target = (await props("/account", employee)).user;
+  const find = { action: "find", email: target.email.toUpperCase() };
+  await api(find, "", 401);
+  await api(find, employee, 403);
+  assert.equal(await status("/admin/roles", employee), 404);
+  assert.equal(await status("/admin/roles", ""), 307);
+  db.prepare(
+    "INSERT INTO ak_staff_access(member,identity_id,superadmin) SELECT id,workos_id,1 FROM members WHERE id=?",
+  ).run(root.id);
+  assert.match(await get("/account", owner), /Manage user roles/);
+  assert.equal(await status("/admin/vendors", employee), 404);
+  assert.equal((await api(find)).id, target.id);
+  await api({ ...find, email: legacy.email }, owner, 404);
+  const page = "/admin/roles?member=" + target.id;
+  assert.equal((await props(page, owner)).selected.version, 0);
+  const grant = {
+    action: "set",
+    id: target.id,
+    email: target.email,
+    version: 0,
+    roles: ["support"],
+    reason: "Handle customer questions",
+  };
+  await api(grant, other, 403);
+  await api({ ...grant, id: root.id, email: root.email }, owner, 403);
+  await api({ ...grant, reason: " " }, owner, 400);
+  await api({ ...grant, email: root.email }, owner, 409);
+  for (const role of ["superadmin", "vendor", "owner", "__proto__", "unknown"])
+    await api({ ...grant, roles: [role] }, owner, 400);
+  const changes = await Promise.all(
+    [0, 1].map(async () =>
+      fetch(base + "/api/v1/staff", {
+        method: "POST",
+        headers: { cookie: owner, "Content-Type": "application/json" },
+        body: JSON.stringify(grant),
+      }),
+    ),
+  );
+  assert.deepEqual(changes.map((r) => r.status).sort(), [200, 409]);
+  assert.match(await get("/account", employee), /Support agent/);
+  await get("/support?queue=1", employee);
+  for (const path of [
+    "/admin/roles",
+    "/admin/vendors",
+    "/admin/categories",
+    "/admin/packages",
+    "/review",
+  ])
+    assert.equal(await status(path, employee), 404, path);
+  await api({ action: "approve" }, employee, 403, "vendor");
+  await api({}, employee, 403, "review");
+  await api({}, employee, 403, "categories");
+  await api({}, employee, 403, "packages");
+  const ticket = await api(
+    { action: "create", topic: "Other", subject: "Hi", message: "Question" },
+    other,
+    200,
+    "support",
+  );
+  await api(
+    { action: "reply", reply: "Help", id: ticket.id },
+    employee,
+    200,
+    "support",
+  );
+  await api({ ...grant, version: 1, roles: ["vendors", "catalog"] });
+  await get("/admin/vendors", employee);
+  await get("/admin/categories", employee);
+  await get("/admin/packages", employee);
+  assert.equal(await status("/support?queue=1", employee), 404);
+  await api({ action: "reply" }, employee, 403, "support");
+  const applicationId = (await vendor(base, employee, application)).id;
+  await vendor(base, employee, { ...decision, id: applicationId }, 409);
+  await api({ ...grant, version: 2, roles: ["payments"] });
+  await get("/review", employee);
+  assert.equal(await status("/admin/vendors", employee), 404);
+  await api({ ...grant, version: 3, roles: ["admin"] });
+  await api({ ...grant, roles: ["admin"] }, employee, 403);
+  assert.equal(await status("/admin/roles", employee), 404);
+  await get("/support?queue=1", employee);
+  await get("/admin/vendors", employee);
+  await post("save", {}, employee, 403);
+  await api({ ...grant, version: 4, roles: [], reason: "Staff duties ended" });
+  assert.equal(await status("/review", employee), 404);
+  assert.equal(await status("/admin/vendors", employee), 404);
+  await api({ action: "reply" }, employee, 403, "support");
+  const audit = (await props(page, owner)).history;
+  assert.equal(audit.length, 5);
+  assert.equal(audit[0].actor, root.email);
+  assert.equal(audit[0].after_roles, "");
+  assert.equal(audit[0].before_roles, "admin");
+  assert.equal(audit[0].reason, "Staff duties ended");
+  assert.equal(
+    db
+      .prepare("SELECT count(*) AS n FROM ak_staff_access WHERE superadmin=1")
+      .get().n,
+    1,
+  );
+});

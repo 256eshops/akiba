@@ -1,3 +1,4 @@
+import { staffAction } from "../../../lib/staff";
 import {
   vendorAction,
   approvalMessage,
@@ -117,6 +118,7 @@ export default async function handler(req, res) {
       );
     }
     const user = await member(req);
+    if (action === "staff") return res.json(await staffAction(user, body));
     if (action === "vendor") return res.json(await vendorAction(user, body));
     if (
       ["upload", "publish", "visibility", "referrals"].includes(action) ||

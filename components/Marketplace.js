@@ -1,3 +1,4 @@
+import StaffLinks from "./StaffLinks";
 import SaleAlerts from "./SaleAlerts";
 import { useCategories } from "./CategoryContext";
 import { useEffect, useState, useRef } from "react";
@@ -55,7 +56,7 @@ export function Brand() {
   );
 }
 
-export function Header({ user, view, reviewer }) {
+export function Header({ user, view }) {
   const [count, setCount] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const menu = useRef(null);
@@ -144,14 +145,7 @@ export function Header({ user, view, reviewer }) {
                       ) : (
                         <a href="/account?apply=1">Vendor application</a>
                       )}
-                      {reviewer && (
-                        <>
-                          <a href="/admin/vendors">Vendor applications</a>
-                          <a href="/admin/categories">Manage categories</a>
-                          <a href="/admin/packages">Manage packages</a>
-                          <a href="/support?queue=1">Support inbox</a>
-                        </>
-                      )}
+                      <StaffLinks user={user} />
                       <a href="/support">Get support</a>
                       <a href="/wallet">Mobile Money wallet</a>
                       {user.vendor && <a href="/profile">My seller profile</a>}

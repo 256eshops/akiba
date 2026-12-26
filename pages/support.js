@@ -1,7 +1,7 @@
 import { Header, Footer } from "../components/Marketplace";
 import { useAction } from "../components/Uganda";
 import { member } from "../lib/db";
-import { canReview } from "../lib/review";
+import { can } from "../lib/permissions";
 import { requestsFor } from "../lib/support";
 import { eventTime } from "../lib/event-format";
 import Head from "next/head";
@@ -24,7 +24,7 @@ export async function getServerSideProps({ req, res, query }) {
       },
     };
   const queue = query.queue === "1",
-    reviewer = canReview(user);
+    reviewer = can(user, "support");
   if (queue && !reviewer) return { notFound: true };
   return {
     props: {
@@ -154,7 +154,7 @@ export default function Support({
       <Head>
         <title>Support | AKIBA</title>
       </Head>
-      <Header user={user} reviewer={reviewer} view="support" />
+      <Header user={user} view="support" />
       <main className="ak-wrap ug-page ug-stack ak-support">
         <div className="ug-row">
           <a className="ug-link" href="/account">
@@ -224,9 +224,13 @@ export default function Support({
                   {row.publisher || "No history recorded"}
                 </small>
                 {row.order_ref && <b>Linked order · {row.order_ref}</b>}
-                <a href={"/admin/vendors?member=" + row.vendor}>
-                  Review vendor · {row.vendor_email}
-                </a>
+                {can(user, "vendors") ? (
+                  <a href={"/admin/vendors?member=" + row.vendor}>
+                    Review vendor · {row.vendor_email}
+                  </a>
+                ) : (
+                  <small>Vendor reference · {row.vendor}</small>
+                )}
               </section>
             )}
             {row.reply && (
