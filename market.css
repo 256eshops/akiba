@@ -2277,6 +2277,11 @@ div.ak-blank {
   color: #465c50;
   max-width: 630px;
 }
+.ak-selling .ak-seller-entry {
+  margin-top: 20px;
+  gap: 20px;
+  justify-content: flex-start;
+}
 .ak-offers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

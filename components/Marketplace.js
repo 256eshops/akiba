@@ -143,10 +143,16 @@ export function Header({ user, view, reviewer }) {
                     </>
                   ) : (
                     <>
-                      <a href="/login">Log in</a>
                       <a
                         href={
-                          view === "sell" ? "/login?next=/create" : "/signup"
+                          view === "sell" ? "/login?next=/create" : "/login"
+                        }
+                      >
+                        Sign in
+                      </a>
+                      <a
+                        href={
+                          view === "sell" ? "/signup?next=/create" : "/signup"
                         }
                       >
                         Create account
@@ -322,7 +328,7 @@ function CatalogCard({ item, selected, toggle }) {
           item.sample
             ? "/preview/" + item.id
             : item.slug
-              ? sharePath(item.handle, item.slug)
+              ? sharePath(item.handle, item.slug, item.id)
               : "/l/" + item.id + "?ref=discover"
         }
       >

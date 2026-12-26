@@ -1,3 +1,4 @@
+import { productFile } from "../lib/product-file.mjs";
 import { storeKey } from "../lib/categories";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@openuidev/react-ui/Button";
@@ -221,8 +222,50 @@ export function Connect({ mode, onLinked, affiliate = false }) {
     </form>
   );
 }
-function Earnings({ mode, wallet, transfers, products, origin }) {
+function Listings({ wallet, products, origin, mode }) {
   const { run, error, busy } = useAction();
+  return (
+    <>
+      <h2>Your listings</h2>
+      {error}
+      {!products.length && (
+        <p>Publish a file to get a link you can share in WhatsApp.</p>
+      )}
+      {products.map((p) => {
+        const path = sharePath(wallet?.handle, p.slug, p.id);
+        return (
+          <article className="ug-card ug-stack" key={p.id}>
+            <div className="ug-row">
+              <h3>{p.published ? <a href={path}>{p.title}</a> : p.title}</h3>{" "}
+              {ugx(p.price)}
+              <button
+                className="ug-link"
+                disabled={
+                  busy || (!p.published && !wallet && mode !== "disabled")
+                }
+                onClick={() =>
+                  run(async () => {
+                    await api("visibility", {
+                      id: p.id,
+                      publish: !p.published,
+                    });
+                    location.reload();
+                  })
+                }
+              >
+                {p.published ? "Unpublish" : "Publish"}
+              </button>
+            </div>
+            {!!p.published && (
+              <Share title={p.title} path={path} origin={origin} />
+            )}
+          </article>
+        );
+      })}
+    </>
+  );
+}
+function Earnings({ mode, wallet, transfers, products, origin }) {
   const sum = (states) =>
     ugx(
       transfers
@@ -272,40 +315,7 @@ function Earnings({ mode, wallet, transfers, products, origin }) {
           Referral earnings →
         </a>
       </div>
-      <h2>Your listings</h2>
-      {error}
-      {!products.length && (
-        <p>Publish a file to get a link you can share in WhatsApp.</p>
-      )}
-      {products.map((p) => {
-        const path = sharePath(wallet.handle, p.slug);
-        return (
-          <article className="ug-card ug-stack" key={p.id}>
-            <div className="ug-row">
-              <h3>{p.published ? <a href={path}>{p.title}</a> : p.title}</h3>{" "}
-              {ugx(p.price)}
-              <button
-                className="ug-link"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await api("visibility", {
-                      id: p.id,
-                      publish: !p.published,
-                    });
-                    location.reload();
-                  })
-                }
-              >
-                {p.published ? "Unpublish" : "Publish"}
-              </button>
-            </div>
-            {!!p.published && (
-              <Share title={p.title} path={path} origin={origin} />
-            )}
-          </article>
-        );
-      })}
+      <Listings {...{ wallet, products, origin, mode }} />
       <h2>Transfers</h2>
       <p>
         <a href="/earn" className="ug-link">
@@ -341,45 +351,24 @@ function readFile(file) {
     reader.readAsDataURL(file);
   });
 }
-async function upload(file, setProgress, purpose) {
-  const kind =
-    purpose ||
-    (/\.pdf$/i.test(file.name) || file.type === "application/pdf"
-      ? "pdf"
-      : /\.zip$/i.test(file.name) || file.type === "application/zip"
-        ? "zip"
-        : file.type.startsWith("image/") ||
-            /\.(jpg|jpeg|png|webp|gif)$/i.test(file.name)
-          ? "image"
-          : file.type.startsWith("audio/") ||
-              /\.(mp3|m4a|ogg|wav|flac|aac)$/i.test(file.name)
-            ? "audio"
-            : null);
-  if (!kind)
-    throw Error(
-      "Choose a PDF, ZIP, image or audio file. You can put other file types in a ZIP.",
-    );
+async function upload(file, setProgress, kind, name = file.name) {
   const limit = kind === "cover" ? 10 : kind === "voice" ? 2 : 100;
   if (!file.size || file.size > limit * chunkBytes)
-    throw Error("Choose a non-empty file up to " + limit + " MiB.");
+    throw Error(name + " must be a non-empty file up to " + limit + " MiB.");
   const { asset: id } = await api("upload", {
     action: "begin",
     kind,
     bytes: file.size,
-    name: file.name,
+    name,
   });
   for (let i = 0; i < file.size; i += chunkBytes) {
     setProgress(
-      "Uploading " +
-        file.name +
-        " · " +
-        Math.round((100 * i) / file.size) +
-        "%",
+      "Uploading " + name + " · " + Math.round((100 * i) / file.size) + "%",
     );
     const data = await readFile(file.slice(i, i + chunkBytes));
     await api("upload", { action: "part", part: i / chunkBytes, id, data });
   }
-  setProgress("Preparing " + file.name);
+  setProgress("Preparing " + name);
   await api("upload", { action: "finish", id });
   return id;
 }
@@ -388,21 +377,48 @@ export async function saveProduct(data, setProgress, { mobile, publish }) {
     [...data].filter(([, value]) => typeof value === "string"),
   );
   const primary = data.get("file0");
-  if (
-    primary?.name &&
-    (!primary.size || (!mobile && primary.size > 2 * chunkBytes))
-  )
-    throw Error("Choose a non-empty file" + (mobile ? "." : " up to 2 MiB."));
-  if (data.get("coverFile")?.name)
+  const cover = data.get("coverFile");
+  if (cover?.name && (!cover.size || cover.size > 10 * chunkBytes))
+    throw Error("Choose a cover image up to 10 MiB.");
+  async function attach(file, field, label) {
+    if (!file?.name && !file?.size) return;
+    if (!file.size || file.size > 100 * chunkBytes)
+      throw Error(label + " must be a non-empty file up to 100 MiB.");
+    const { kind, name } = await productFile(file);
+    if (!mobile && file.size <= 2 * chunkBytes) {
+      setProgress("Preparing " + name);
+      body.filename = name;
+      body.fileContent = await readFile(file);
+      return;
+    }
+    if (!mobile && kind !== "pdf")
+      throw Error("Files over 2 MiB must be PDFs for free or USD products.");
+    if (!kind)
+      throw Error(
+        label +
+          " (" +
+          name +
+          ") is unsupported. Select a PDF, ZIP, image or audio file.",
+      );
+    if (
+      field === "asset0" &&
+      ["build", "scholar"].includes(body.store) &&
+      kind !== "pdf"
+    )
+      throw Error("Select a PDF for " + label + ".");
+    body[field] = await upload(file, setProgress, kind, name);
+  }
+  // Validate and upload the product before sending the optional public cover.
+  await attach(primary, mobile ? "asset0" : "pdfAsset", "Product file");
+  if (cover?.name)
     body.cover =
-      "/api/product-cover?id=" +
-      (await upload(data.get("coverFile"), setProgress, "cover"));
+      "/api/product-cover?id=" + (await upload(cover, setProgress, "cover"));
   if (mobile) {
     const count = body.store === "build" ? tiers.length : 1;
     const options = [];
     for (let i = 0; i < count; i++) {
-      const file = data.get("file" + i);
-      if (file?.name) body["asset" + i] = await upload(file, setProgress);
+      if (i)
+        await attach(data.get("file" + i), "asset" + i, tiers[i][0] + " file");
       options.push({
         price: Number(body[i ? "price" + i : "price"]),
         asset: body["asset" + i],
@@ -420,11 +436,7 @@ export async function saveProduct(data, setProgress, { mobile, publish }) {
         options,
       });
     body.saveDraft = "1";
-  } else if (primary?.name) {
-    setProgress("Uploading " + primary.name);
-    body.filename = primary.name;
-    body.fileContent = await readFile(primary);
-  }
+  } else if (publish) body.published = "on";
   const response = await fetch("/api/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -632,9 +644,30 @@ export function MobileBuy({
   const canRefer =
     mobile.referrals && wallet && !wallet.suspended && user.id !== item.owner;
   const [refer, toggle] = useState(false);
-  const path =
-    sharePath(item.handle, item.slug) +
-    (canRefer && refer ? "?ref=" + wallet.handle : "");
+  const listingPath = sharePath(item.handle, item.slug, item.id);
+  if (mode === "disabled" || !item.handle)
+    return (
+      <div className="ug-stack">
+        {mobile.tiers.map((t) => (
+          <div className="ug-row" key={t.tier}>
+            <span>{t.tier}</span>
+            <strong>{ugx(t.amount)}</strong>
+          </div>
+        ))}
+        <p className="ug-note">
+          Checkout is paused. This listing is available for preview only.
+        </p>
+        {user?.id === item.owner && (
+          <a href="/wallet" className="ak-cta">
+            {!item.handle && mode !== "disabled"
+              ? "Link wallet to accept payments"
+              : "Manage listing"}
+          </a>
+        )}
+        <Share origin={origin} title={item.title} path={listingPath} />
+      </div>
+    );
+  const path = listingPath + (canRefer && refer ? "?ref=" + wallet.handle : "");
   return (
     <div className="ug-stack">
       {user?.id === item.owner ? (
@@ -848,7 +881,14 @@ export default function Uganda(props) {
           )}
         </>
       ) : !wallet ? (
-        <Connect {...props} />
+        <>
+          {props.products.length > 0 && <Listings {...props} />}
+          {props.mode === "disabled" ? (
+            <Mode mode={props.mode} />
+          ) : (
+            <Connect {...props} />
+          )}
+        </>
       ) : (
         <Earnings {...props} />
       )}

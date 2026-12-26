@@ -64,7 +64,7 @@ export function StoreHead({
   if (view === "creator") path = "/creator/" + encodeURIComponent(id);
   if (product)
     path = product.slug
-      ? sharePath(product.handle, product.slug)
+      ? sharePath(product.handle, product.slug, product.id)
       : (view === "preview" ? "/preview/" : "/l/") +
         encodeURIComponent(product.id);
   return (
