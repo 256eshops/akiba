@@ -126,20 +126,30 @@ export default async function handler(req, res) {
         check(!blocked, "Uploads are paused for this account.", 403);
         return res.json(await upload(user.id, body));
       }
-      await checkMode();
-      if (action === "wallet")
+      if (action === "wallet") {
+        await checkMode();
         return res.json(await walletAction(user.id, body));
-      check(
-        (
-          await query(
-            "SELECT 1 FROM ak_wallets WHERE member=$1 AND suspended=0",
-            user.id,
-          )
-        ).length,
-        "Connect an active wallet first.",
-        403,
-      );
+      }
+      // A public preview takes no payment. Checkout still requires both
+      // checkMode() and an active seller wallet in createOrder().
+      const paused = paymentMode() === "disabled";
+      if (action === "publish") {
+        if (!paused) await checkMode();
+        return res.json(await publish(user.id, body));
+      }
       if (action === "visibility") {
+        if (body.publish === true) {
+          if (!paused) await checkMode();
+          const [wallet] = await query(
+            "SELECT suspended FROM ak_wallets WHERE member=$1",
+            user.id,
+          );
+          check(
+            !wallet?.suspended && (paused || wallet),
+            "Connect an active wallet first.",
+            403,
+          );
+        }
         const changed = await query(
           "UPDATE products SET published=$1 WHERE owner=$2 AND id=$3 AND id IN (SELECT product FROM ak_listings WHERE preview<>'') AND NOT EXISTS(SELECT 1 FROM ak_orders o JOIN ak_disputes d ON d.order_id=o.id WHERE o.product=$3 AND d.status='upheld') RETURNING id",
           body.publish === true ? 1 : 0,
@@ -149,8 +159,6 @@ export default async function handler(req, res) {
         check(changed.length, "Product unavailable.", 404);
         return res.json({ ok: true });
       }
-
-      return res.json(await publish(user.id, body));
     }
     const browser = device(req, res);
     if (action === "premium") {

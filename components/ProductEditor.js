@@ -240,15 +240,16 @@ export default function ProductEditor({
       : stores.includes("books")
         ? "books"
         : stores[0]);
-  const unavailable =
-    mode === "disabled" || !stores.length || wallet?.suspended;
-  const canPublish = mobile && linked && !unavailable;
+  const unavailable = !stores.length || !!wallet?.suspended;
+  const paused = mode === "disabled";
+  const canPublish = mobile && !unavailable && (paused || linked);
   const membership = kind === "membership";
   function save(e) {
     e.preventDefault();
     if (busy) return;
     const form = e.currentTarget;
-    const publish = canPublish && e.nativeEvent.submitter?.name !== "saveDraft";
+    const publish =
+      (!mobile || canPublish) && e.nativeEvent.submitter?.name !== "saveDraft";
     if (!publish) {
       for (const name of ["title", "price", "cover"]) {
         const input = form.elements.namedItem(name);
@@ -272,7 +273,13 @@ export default function ProductEditor({
   if (done)
     return (
       <div className="ug-card ug-stack">
-        <h2>Your product is live</h2>
+        <h2>Your listing is public</h2>
+        {paused && (
+          <p>
+            Buyers can preview your listing. Checkout stays paused until Mobile
+            Money is available and your wallet is linked.
+          </p>
+        )}
         <a href={done.path}>{origin + done.path}</a>
         <Share origin={origin} {...done} />
         <a className="ug-link" href="/earn?view=vendor">
@@ -353,10 +360,10 @@ export default function ProductEditor({
               {membership
                 ? "Monthly memberships are billed in USD."
                 : shillings
-                  ? unavailable
+                  ? paused && !unavailable
                     ? mobile
-                      ? "Mobile Money is unavailable. You can save a UGX draft."
-                      : "Mobile Money is unavailable. Enter 0 for free access."
+                      ? "You can publish your listing now. Mobile Money checkout is paused."
+                      : "Enter 0 for free access or at least UGX 1,000 for a paid listing."
                     : p.slug
                       ? "Mobile Money · Minimum UGX 1,000."
                       : "Mobile Money · Minimum UGX 1,000. Enter 0 for free access."
@@ -393,6 +400,11 @@ export default function ProductEditor({
                 onChange={(e) => setSelectedFile(!!e.target.files[0])}
               />
             </label>
+            {(kind === "ebook" || storeKey(path) === "books") && (
+              <small>
+                Choose the book here. Add its cover separately below.
+              </small>
+            )}
             {mobile && savedFile && (
               <>
                 <input type="hidden" name="asset0" value={savedFile.asset} />
@@ -407,7 +419,7 @@ export default function ProductEditor({
                 ? store === "build" || store === "scholar"
                   ? "PDF up to 100 MiB"
                   : "PDF, ZIP, image or audio up to 100 MiB"
-                : "Up to 2 MiB for free or USD products. Paid UGX products support up to 100 MiB."}
+                : "PDF up to 100 MiB. Other files up to 2 MiB."}
             </small>
           </div>
           <Cover initial={p.cover} />
@@ -482,16 +494,12 @@ export default function ProductEditor({
                 placeholder="Content delivered after purchase"
               />
             </label>
-            <label>
-              <input
-                type="checkbox"
-                name="published"
-                defaultChecked={!!p.published}
-              />{" "}
-              Published
-            </label>
-
-            <Button type="submit">Save product</Button>
+            <Button type="submit" disabled={busy}>
+              {p.published ? "Save changes" : "Publish product"}
+            </Button>
+            <button type="submit" name="saveDraft" value="1" disabled={busy}>
+              {p.published ? "Unpublish and save draft" : "Save draft"}
+            </button>
           </fieldset>
           {mobile && (
             <>
@@ -502,15 +510,28 @@ export default function ProductEditor({
                 />
               )}
               {canPublish ? (
-                <Button type="submit" disabled={busy}>
-                  Publish and get share link
-                </Button>
-              ) : (
+                <>
+                  {paused && (
+                    <small>
+                      Only the listing and preview will be public. The full file
+                      stays locked until a buyer pays. To receive payments, link
+                      your wallet when Mobile Money is available.
+                    </small>
+                  )}
+                  <Button type="submit" disabled={busy}>
+                    {paused ? "Publish listing" : "Publish and get share link"}
+                  </Button>
+                </>
+              ) : unavailable ? (
                 <small>
-                  {unavailable
-                    ? "Save a draft now and publish when Mobile Money is available."
-                    : "Save a draft with your file or link your wallet below to publish."}
+                  {wallet?.suspended
+                    ? "Your wallet is suspended. Publishing is paused."
+                    : "No delivery store is available. You can save a draft."}
                 </small>
+              ) : (
+                <a className="ak-cta" href="#payout-wallet">
+                  Link wallet to publish
+                </a>
               )}
               <button
                 type="submit"
@@ -528,8 +549,10 @@ export default function ProductEditor({
         {error}
         {progress && <span role="status">{progress}</span>}
       </Form>
-      {mobile && !unavailable && !linked && (
-        <Connect mode={mode} onLinked={() => setLinked(true)} />
+      {mobile && !paused && !unavailable && !linked && (
+        <div id="payout-wallet">
+          <Connect mode={mode} onLinked={() => setLinked(true)} />
+        </div>
       )}
     </>
   );

@@ -1,3 +1,4 @@
+import { productFile } from "./lib/product-file.mjs";
 import { eventTests, gatewayEventTests } from "./tests/events.mjs";
 import Stripe from "stripe";
 import { get as httpGet } from "node:http";
@@ -10,7 +11,7 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { appOrigin, authOrigin, shareOrigin } from "./lib/app-origin.mjs";
 
 const vercel = {
@@ -148,7 +149,7 @@ test("Vercel sign-in reports only invalid settings and never outputs values", as
     assert.ok(!(body + logs).includes(secret));
 });
 
-test("Public pages, seller, private delivery and buyer", async (t) => {
+async function storefront(t, simulator = true) {
   const dir = mkdtempSync(join(tmpdir(), "akiba-"));
   const port = 3500 + Math.floor(Math.random() * 10000);
   const base = "http://127.0.0.1:" + port;
@@ -193,7 +194,8 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         STRIPE_WEBHOOK_SECRET: secret,
         SQLITE_FILE: join(dir, "test.sqlite"),
         DEMO_CHECKOUT: "1",
-        AKIBA_SIMULATOR: "1",
+        AKIBA_SIMULATOR: simulator ? "1" : "0",
+        PAWAPAY_TOKEN: "",
         CRON_SECRET: secret,
         AKIBA_REVIEWERS: "review@example.org",
       },
@@ -217,6 +219,73 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     assert.equal(r.status, 200, path);
     return r.text();
   }
+  async function post(action, data, cookie = "", status = 303) {
+    const r = await fetch(base + "/api/" + action, {
+      method: "POST",
+      body: new URLSearchParams(data),
+      headers: { cookie },
+      redirect: "manual",
+    });
+    assert.equal(r.status, status, action);
+    return r.headers.get("set-cookie")?.split(";")[0];
+  }
+  async function begin(flow, { email, next = "", product }) {
+    const query = new URLSearchParams({ next });
+    if (product) query.set("product", product);
+    const res = await fetch(base + "/" + flow + "?" + query, {
+      redirect: "manual",
+    });
+    assert.equal(res.status, 303, await res.text());
+    const url = new URL(res.headers.get("location"));
+    assert.equal(url.origin, "https://api.workos.com");
+    const params = url.searchParams;
+    assert.equal(params.get("provider"), "authkit");
+    assert.equal(
+      params.get("screen_hint"),
+      flow === "signup" ? "sign-up" : "sign-in",
+    );
+    assert.equal(params.get("redirect_uri"), base + "/api/auth/callback");
+    assert.equal(params.get("code_challenge_method"), "S256");
+    const code = Buffer.from(
+      JSON.stringify({ email, challenge: params.get("code_challenge") }),
+    ).toString("base64url");
+    const state = params.get("state");
+    const cookie = res.headers.get("set-cookie").split(";")[0];
+    return (extra = "", value = state) =>
+      fetch(
+        base +
+          "/api/auth/callback?" +
+          new URLSearchParams({ code, state: value }),
+        {
+          headers: { cookie: [cookie, extra].filter(Boolean).join("; ") },
+          redirect: "manual",
+        },
+      );
+  }
+  async function signIn(flow, account, extra = "") {
+    const callback = await begin(flow, account);
+    const res = await callback(extra);
+    assert.equal(res.status, 303, await res.text());
+    assert.equal(
+      res.headers.get("location"),
+      ["/checkout", "/library"].includes(account.next)
+        ? account.next
+        : "/dashboard",
+    );
+    const cookie = res.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("session="));
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Lax/i);
+    return cookie.split(";")[0];
+  }
+  const account = () => ({ email: randomUUID() + "@example.org" });
+  return { dir, base, legacy, secret, get, post, begin, signIn, account };
+}
+
+test("Public pages, seller, private delivery and buyer", async (t) => {
+  const { dir, base, legacy, secret, get, post, begin, signIn, account } =
+    await storefront(t);
   for (const page of [
     "/",
     "/about",
@@ -373,67 +442,6 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       assert.match(await get("/checkout"), /cart is empty/);
     },
   );
-  async function post(action, data, cookie = "", status = 303) {
-    const r = await fetch(base + "/api/" + action, {
-      method: "POST",
-      body: new URLSearchParams(data),
-      headers: { cookie },
-      redirect: "manual",
-    });
-    assert.equal(r.status, status, action);
-    return r.headers.get("set-cookie")?.split(";")[0];
-  }
-  async function begin(flow, { email, next = "", product }) {
-    const query = new URLSearchParams({ next });
-    if (product) query.set("product", product);
-    const res = await fetch(base + "/" + flow + "?" + query, {
-      redirect: "manual",
-    });
-    assert.equal(res.status, 303, await res.text());
-    const url = new URL(res.headers.get("location"));
-    assert.equal(url.origin, "https://api.workos.com");
-    const params = url.searchParams;
-    assert.equal(params.get("provider"), "authkit");
-    assert.equal(
-      params.get("screen_hint"),
-      flow === "signup" ? "sign-up" : "sign-in",
-    );
-    assert.equal(params.get("redirect_uri"), base + "/api/auth/callback");
-    assert.equal(params.get("code_challenge_method"), "S256");
-    const code = Buffer.from(
-      JSON.stringify({ email, challenge: params.get("code_challenge") }),
-    ).toString("base64url");
-    const state = params.get("state");
-    const cookie = res.headers.get("set-cookie").split(";")[0];
-    return (extra = "", value = state) =>
-      fetch(
-        base +
-          "/api/auth/callback?" +
-          new URLSearchParams({ code, state: value }),
-        {
-          headers: { cookie: [cookie, extra].filter(Boolean).join("; ") },
-          redirect: "manual",
-        },
-      );
-  }
-  async function signIn(flow, account, extra = "") {
-    const callback = await begin(flow, account);
-    const res = await callback(extra);
-    assert.equal(res.status, 303, await res.text());
-    assert.equal(
-      res.headers.get("location"),
-      ["/checkout", "/library"].includes(account.next)
-        ? account.next
-        : "/dashboard",
-    );
-    const cookie = res.headers
-      .getSetCookie()
-      .find((c) => c.startsWith("session="));
-    assert.match(cookie, /HttpOnly/);
-    assert.match(cookie, /SameSite=Lax/i);
-    return cookie.split(";")[0];
-  }
-  const account = () => ({ email: randomUUID() + "@example.org" });
   await t.test(
     "WorkOS callback checks verification, PKCE, state and replay",
     async () => {
@@ -467,8 +475,13 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       const home = await get("/");
       assert.match(home, /href="\/sell"/);
       const sell = await get("/sell");
-      assert.match(sell, /href="\/login\?next=\/create">Create a free account/);
-      assert.doesNotMatch(sell, /\/signup\?next=\/create/);
+      assert.match(
+        sell,
+        /href="\/signup\?next=\/create">Create a free account/,
+      );
+      assert.match(sell, /href="\/login\?next=\/create">Sign in/);
+      const signup = await begin("signup", { ...account(), next: "/create" });
+      assert.equal((await signup()).headers.get("location"), "/create");
       const callback = await begin("login", { ...account(), next: "/create" });
       const response = await callback();
       assert.equal(response.headers.get("location"), "/create");
@@ -481,6 +494,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         assert.match(edit, /Listing assistant/);
         assert.match(edit, /name="file0"/);
         assert.match(edit, /name="coverFile"/);
+        assert.match(edit, /Publish product/);
         assert.doesNotMatch(edit, /Save a draft first to attach/);
         assert.match(edit, /value="3d"/);
         assert.match(edit, /href="\/events\/new"/);
@@ -1203,6 +1217,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         false,
       );
       const draftEditor = await get("/products/" + draftId + "/edit", owner);
+      assert.match(draftEditor, /Link wallet to publish/);
       assert.match(draftEditor, /value="15000"/);
       assert.match(draftEditor, /name="currency" value="UGX"/);
       async function link(cookie, handle, phone) {
@@ -2060,4 +2075,138 @@ test("Gateway verifies references and amounts before fulfilling signed callbacks
       );
     },
   );
+});
+
+test("Phone PDF and cover can be published with checkout paused", async (t) => {
+  const { base, get, post, signIn, account } = await storefront(t, false);
+  const seller = await signIn("signup", account());
+  const other = await signIn("login", account());
+  const request = (action, data, cookie = seller) =>
+    fetch(base + "/api/v1/" + action, {
+      method: "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  async function send(action, data) {
+    const r = await request(action, data);
+    const result = await r.json();
+    assert.equal(r.status, 200, JSON.stringify(result));
+    return result;
+  }
+  async function upload(bytes, kind, name) {
+    const { asset: id } = await send("upload", {
+      action: "begin",
+      name,
+      kind,
+      bytes: bytes.length,
+    });
+    const chunk = 1024 * 1024;
+    for (let i = 0; i < bytes.length; i += chunk)
+      await send("upload", {
+        action: "part",
+        id,
+        part: i / chunk,
+        data: bytes.subarray(i, i + chunk).toString("base64"),
+      });
+    await send("upload", { action: "finish", id });
+    return id;
+  }
+  const { PDFDocument } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  doc.addPage().drawText("Private book");
+  await doc.attach(new Uint8Array(randomBytes(2200000)), "supplement.bin");
+  const bytes = Buffer.from(await doc.save());
+  assert.ok(bytes.length > 2 * 1024 * 1024);
+  const info = await productFile(
+    new File([bytes], "7629", { type: "application/octet-stream" }),
+  );
+  assert.deepEqual(info, { name: "7629.pdf", kind: "pdf" });
+  await assert.rejects(
+    productFile(new File(["text"], "wrong.pdf")),
+    /wrong.pdf/,
+  );
+  const asset = await upload(bytes, info.kind, info.name);
+  const coverId = await upload(
+    readFileSync("public/akiba-v2.jpg"),
+    "cover",
+    "cover.jpg",
+  );
+  const cover = "/api/product-cover?id=" + coverId;
+  const book = {
+    title: "Phone book",
+    category: "books",
+    store: "books",
+    kind: "ebook",
+    language: "English",
+    currency: "UGX",
+    price: "12500",
+    cover,
+  };
+  await post("save", { ...book, asset0: asset, saveDraft: "1" }, seller);
+  const products = await get("/products", seller);
+  const draftId = products.match(/products\/([a-f0-9-]{36})\/edit/)[1];
+  assert.match(
+    await get("/products/" + draftId + "/edit", seller),
+    /Publish listing/,
+  );
+  assert.equal((await fetch(base + cover)).status, 404);
+  const data = { ...book, draftId, options: [{ price: 12500, asset }] };
+  assert.equal((await request("publish", data, "")).status, 401);
+  assert.equal((await request("publish", data, other)).status, 400);
+  const { path, id } = await send("publish", data);
+  assert.equal(path, "/l/" + draftId);
+  const page = await get(path);
+  assert.match(page, /Checkout is paused/);
+  assert.doesNotMatch(page, /Pay with Mobile Money|\/@null\//);
+  assert.ok((await get("/discover")).includes('href="' + path + '"'));
+  assert.match(await get("/wallet", seller), /Unpublish/);
+  assert.equal(
+    (await fetch(base + cover)).headers.get("content-type"),
+    "image/webp",
+  );
+  assert.equal(
+    (await fetch(base + "/api/v1/preview?id=" + id)).headers.get(
+      "content-type",
+    ),
+    "image/webp",
+  );
+  assert.equal((await request("checkout", { product: id }, other)).status, 503);
+  assert.equal(
+    (
+      await fetch(base + "/api/download?id=" + id, {
+        headers: { cookie: other },
+      })
+    ).status,
+    404,
+  );
+  assert.equal(
+    (await request("visibility", { id, publish: false }, other)).status,
+    404,
+  );
+  await send("visibility", { id, publish: false });
+  assert.equal((await fetch(base + path)).status, 404);
+  await send("visibility", { id, publish: true });
+  await get(path);
+  const free = {
+    ...book,
+    price: "0",
+    title: "Free book",
+    pdfAsset: asset,
+    published: "on",
+  };
+  await post("save", { ...free, cover: "" }, other, 403);
+  await post("save", { ...free, pdfAsset: coverId }, seller, 403);
+  await post("save", free, seller);
+  const freeId = (await get("/products", seller)).match(
+    /products\/([a-f0-9-]{36})\/edit/,
+  )[1];
+  const download = base + "/api/download?id=" + freeId;
+  assert.equal(
+    (await fetch(download, { headers: { cookie: other } })).status,
+    404,
+  );
+  await post("buy", { id: freeId }, other);
+  const downloaded = await fetch(download, { headers: { cookie: other } });
+  assert.equal(downloaded.status, 200);
+  assert.ok(bytes.equals(Buffer.from(await downloaded.arrayBuffer())));
 });
