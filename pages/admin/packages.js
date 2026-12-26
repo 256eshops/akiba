@@ -2,7 +2,7 @@ import Head from "next/head";
 import { useState } from "react";
 import { Header } from "../../components/Marketplace";
 import { member } from "../../lib/db";
-import { canReview } from "../../lib/review";
+import { can } from "../../lib/permissions";
 import {
   methods,
   packageSettings,
@@ -19,7 +19,7 @@ export async function getServerSideProps({ req, res }) {
         permanent: false,
       },
     };
-  if (!canReview(user)) return { notFound: true };
+  if (!can(user, "catalog")) return { notFound: true };
   const packages = await packageSettings(user);
   const enabled =
     Object.values(methods()).some(Boolean) && (await promotionsReady());
@@ -148,10 +148,10 @@ export default function AdminPackages({ user, packages, enabled }) {
       <Head>
         <title>Manage packages | AKIBA</title>
       </Head>
-      <Header user={user} reviewer view="review" />
+      <Header user={user} view="review" />
       <main className="ak-wrap ca-page ca-stack">
         <div className="ca-checks">
-          <a href="/review">Marketplace review</a>
+          <a href="/account">Staff tools</a>
           <a href="/sell">View seller page →</a>
         </div>
         <h1>Premium packages</h1>

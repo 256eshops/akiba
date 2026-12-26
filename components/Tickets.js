@@ -153,6 +153,11 @@ export function EventDetail({
         <Banner event={e} />
         <div className="ev-tag">{state}</div>
         <h1>{e.title}</h1>
+        {e.state === "published" && (
+          <a className="ug-link" href={"/support?report=event-" + e.id}>
+            Report this event
+          </a>
+        )}
         <When event={e} />
         <div className="ev-by">
           Hosted by <strong>{e.organizer}</strong>

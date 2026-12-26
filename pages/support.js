@@ -1,7 +1,7 @@
 import { Header, Footer } from "../components/Marketplace";
 import { useAction } from "../components/Uganda";
 import { member } from "../lib/db";
-import { canReview } from "../lib/review";
+import { can } from "../lib/permissions";
 import { requestsFor } from "../lib/support";
 import { eventTime } from "../lib/event-format";
 import Head from "next/head";
@@ -9,18 +9,29 @@ import Head from "next/head";
 export async function getServerSideProps({ req, res, query }) {
   res.setHeader("Cache-Control", "private, no-store");
   const user = await member(req);
+  const report =
+    typeof query.report === "string" &&
+    /^(event|product)-[a-f0-9-]{36}$/.test(query.report)
+      ? query.report
+      : "";
   if (!user)
     return {
-      redirect: { destination: "/login?next=/support", permanent: false },
+      redirect: {
+        destination: report
+          ? "/login?next=" + encodeURIComponent("/support?report=" + report)
+          : "/login?next=/support",
+        permanent: false,
+      },
     };
   const queue = query.queue === "1",
-    reviewer = canReview(user);
+    reviewer = can(user, "support");
   if (queue && !reviewer) return { notFound: true };
   return {
     props: {
       user,
       reviewer,
       queue,
+      report,
       premium: query.topic === "Premium",
       sent: typeof query.sent === "string" ? query.sent : "",
       rows: await requestsFor(user, queue),
@@ -28,7 +39,7 @@ export async function getServerSideProps({ req, res, query }) {
   };
 }
 
-function RequestForm({ id, premium }) {
+function RequestForm({ id, premium, report }) {
   const { busy, error, run } = useAction();
   function submit(e) {
     e.preventDefault();
@@ -39,6 +50,7 @@ function RequestForm({ id, premium }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...fields,
+          report,
           action: id ? "reply" : "create",
           id,
         }),
@@ -53,17 +65,36 @@ function RequestForm({ id, premium }) {
     <form className="ug-card ug-stack" onSubmit={submit}>
       {id ? (
         <label>
-          Reply to vendor
+          Reply to customer
           <textarea name="reply" required rows={4} maxLength={3000} />
         </label>
       ) : (
         <>
-          <h2>New support request</h2>
+          <h2>{report ? "Report a listing" : "New support request"}</h2>
+          {report && (
+            <p>
+              The listing reference and vendor will be linked automatically.
+              Describe the issue without attaching explicit material.
+            </p>
+          )}
+          {report && (
+            <label>
+              Order or booking reference (optional)
+              <input name="order" maxLength={100} />
+              <small>Use a reference from a purchase on this account.</small>
+            </label>
+          )}
           <label>
             Topic
             <select
               name="topic"
-              defaultValue={premium ? "Premium" : "Products"}
+              defaultValue={
+                report?.startsWith("event-")
+                  ? "Events"
+                  : premium
+                    ? "Premium"
+                    : "Products"
+              }
             >
               {[
                 "Products",
@@ -83,7 +114,13 @@ function RequestForm({ id, premium }) {
               name="subject"
               required
               maxLength={120}
-              defaultValue={premium ? "Premium promotion enquiry" : ""}
+              defaultValue={
+                report
+                  ? "Report " + report
+                  : premium
+                    ? "Premium promotion enquiry"
+                    : ""
+              }
             />
           </label>
           <label>
@@ -104,6 +141,7 @@ function RequestForm({ id, premium }) {
   );
 }
 export default function Support({
+  report,
   user,
   reviewer,
   queue,
@@ -114,13 +152,13 @@ export default function Support({
   return (
     <div className="akiba">
       <Head>
-        <title>Vendor support | AKIBA</title>
+        <title>Support | AKIBA</title>
       </Head>
-      <Header user={user} reviewer={reviewer} view="support" />
+      <Header user={user} view="support" />
       <main className="ak-wrap ug-page ug-stack ak-support">
         <div className="ug-row">
-          <a className="ug-link" href="/dashboard">
-            ← Vendor dashboard
+          <a className="ug-link" href="/account">
+            ← My account
           </a>
           {reviewer && (
             <a
@@ -131,13 +169,19 @@ export default function Support({
             </a>
           )}
         </div>
-        <h1>{queue ? "Support inbox" : "Vendor support"}</h1>
+        <h1>
+          {queue
+            ? "Support inbox"
+            : user.vendor
+              ? "Vendor support"
+              : "Customer support"}
+        </h1>
         {!queue && (
           <>
             <p>
               Signed in as {user.email}. Check this page for replies from AKIBA.
             </p>
-            <RequestForm premium={premium} />
+            <RequestForm premium={premium} report={report} />
             <h2>My requests</h2>
           </>
         )}
@@ -170,6 +214,25 @@ export default function Support({
               #{row.id.slice(0, 8)} {queue && row.email}
             </small>
             <p>{row.message}</p>
+            {queue && row.vendor && (
+              <section className="ug-note ug-stack">
+                <b>
+                  Reported {row.kind} · {row.title}
+                </b>
+                <small>
+                  Listing {row.listing} · Publisher or file editor{" "}
+                  {row.publisher || "No history recorded"}
+                </small>
+                {row.order_ref && <b>Linked order · {row.order_ref}</b>}
+                {can(user, "vendors") ? (
+                  <a href={"/admin/vendors?member=" + row.vendor}>
+                    Review vendor · {row.vendor_email}
+                  </a>
+                ) : (
+                  <small>Vendor reference · {row.vendor}</small>
+                )}
+              </section>
+            )}
             {row.reply && (
               <div className="ug-note">
                 <b>AKIBA support · {eventTime(row.answered)} EAT</b>

@@ -19,6 +19,8 @@ export async function getServerSideProps({ req, res, query }) {
   const view = ["vendor", "affiliate"].includes(query.view)
     ? query.view
     : "browse";
+  if (user && view === "vendor" && !user.vendor)
+    return { redirect: { destination: "/account?apply=1", permanent: false } };
   const search = String(query.q || "")
     .trim()
     .slice(0, 90);

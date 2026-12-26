@@ -66,7 +66,6 @@ export default {
           destination: "/mcp",
         },
         { source: "/login", destination: "/api/auth/login" },
-        { source: "/signup", destination: "/api/auth/signup" },
         { source: "/cart_items_count", destination: "/api/count" },
         { source: "/cart_items_count.json", destination: "/api/count" },
         {

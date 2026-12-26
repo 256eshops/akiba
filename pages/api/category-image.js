@@ -1,5 +1,5 @@
 import { query, member } from "../../lib/db";
-import { canReview } from "../../lib/review";
+import { can } from "../../lib/permissions";
 export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end();
   const { id } = req.query;
@@ -9,7 +9,7 @@ export default async function handler(req, res) {
     "SELECT m.content,a.path FROM category_media m LEFT JOIN active_categories a ON a.path=m.category WHERE m.id=$1",
     id,
   );
-  if (!row || (!row.path && !canReview(await member(req))))
+  if (!row || (!row.path && !can(await member(req), "catalog")))
     return res.status(404).end();
   res.setHeader(
     "Cache-Control",

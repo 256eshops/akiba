@@ -62,7 +62,7 @@ export default function Store(props) {
     return (
       <div className="akiba">
         <StoreHead {...props} title={rowsTitle(props)} />
-        <Header {...{ view, user }} reviewer={props.reviewer} />
+        <Header {...{ view, user }} />
         <main className="ak-wrap">
           {["review", "wallet", "vault"].includes(view) ? (
             <Uganda {...props} />
@@ -96,7 +96,7 @@ export default function Store(props) {
   return (
     <div className="akiba">
       <StoreHead {...props} title={rowsTitle(props)} />
-      <Header {...{ view, user }} reviewer={props.reviewer} />
+      <Header {...{ view, user }} />
       <div className={"store ak-store " + (seller ? "seller" : "")}>
         {seller && (
           <details className="ak-mobile-tools">
