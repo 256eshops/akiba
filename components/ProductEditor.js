@@ -319,7 +319,7 @@ export default function ProductEditor({
               maxLength="150"
               defaultValue={p.title}
               placeholder="e.g. Biology revision notes"
-              onBlur={(e) =>
+              onChange={(e) =>
                 setMatches(suggestions(e.target.value, "", categories))
               }
             />
