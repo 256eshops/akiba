@@ -33,11 +33,12 @@ export default function Signup({ user, email, expired, suffix }) {
       </Head>
       <Header user={user} />
       <main className="ak-wrap ug-page ug-stack ak-support">
-        <span className="ak-kicker">Customer registration</span>
+        <span className="ak-kicker">Buy and sell</span>
         <h1>Create your AKIBA account</h1>
         <p>
-          Buy products, keep tickets and get support. To publish products or
-          events, apply for vendor access after registration.
+          One sign-in gives you a shopping account and a seller dashboard. You
+          can shop and save drafts right away. Verify your seller details before
+          publishing or receiving payouts.
         </p>
         {expired && (
           <p role="alert">Registration expired. Verify your email again.</p>
@@ -70,7 +71,7 @@ export default function Signup({ user, email, expired, suffix }) {
                 <a href="/privacy">privacy notice</a>.
               </span>
             </label>
-            <button className="ak-cta">Create customer account</button>
+            <button className="ak-cta">Create my account</button>
             <a href="/login">Use another email</a>
           </form>
         ) : (

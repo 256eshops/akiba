@@ -438,6 +438,7 @@ export async function saveProduct(data, setProgress, { mobile, publish }) {
       });
     body.saveDraft = "1";
   } else if (publish) body.published = "on";
+  else body.saveDraft = "1";
   const response = await fetch("/api/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

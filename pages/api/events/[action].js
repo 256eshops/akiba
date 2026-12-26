@@ -71,7 +71,14 @@ export default async function handler(req, res) {
         403,
       );
     if (["save", "manage"].includes(action))
-      check(user.vendor, "Apply for vendor access in My account.", 403);
+      check(
+        user.vendorApproved ||
+          (action === "save" &&
+            body.publish === false &&
+            user.roles.includes("vendor")),
+        "Verify your seller details before publishing.",
+        403,
+      );
     if (action === "save") return res.json(await saveEvent(user, body));
     if (action === "reserve") return res.json(await reserve(user, body));
     if (action === "manage") return res.json(await changeEvent(user, body));

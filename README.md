@@ -12,7 +12,7 @@ Before deployment, apply [the events migration](supabase/migrations/202606030000
 
 [Browse all categories](/discover?categories=all) searches the original 365 category paths alongside six local stores and their subcategories. A parent includes its descendants. Use Filters to narrow by product type, language, seller verification, price and currency. A range uses UGX unless USD is selected. Price ordering groups results by currency. Language and verification apply to listings with that information.
 
-[Create account](/signup) starts WorkOS email verification. New identities coming through either registration or sign-in confirm a name and the terms before AKIBA creates a customer account. The private registration token expires after ten minutes and works once. Existing verified members keep their ID, purchase history and tickets.
+[Create account](/signup) starts WorkOS email verification. New identities coming through either registration or sign-in confirm a name and the terms before AKIBA creates one account for shopping and selling. The private registration token expires after ten minutes and works once. Existing verified members keep their ID, purchase history and tickets.
 
 Apply the [support migration](supabase/migrations/20261226103547_vendor_support.sql), [vendor access migration](supabase/migrations/20261226142157_vendor_access.sql) and [staff roles migration](supabase/migrations/20261226153145_staff_roles.sql) in order before deploying. Keep these tables private.
 
@@ -24,14 +24,15 @@ Open **My account → Admin dashboard** or [/admin](/admin). The [admin guide](A
 
 After signing in, open **Admin dashboard → User roles**. The [roles page](/admin/roles) lists registered accounts. Find a user by their complete verified email or select them in the list. Tick one or more specialist roles, enter a reason, confirm the address and save. The Administrator option includes every specialist role. Select **Clear staff roles** and confirm **Remove staff access** to revoke all staff permissions. Changes apply on the next server request, including in existing sessions. Each change records the actor, recipient, previous roles, new roles, reason and time.
 
-Only the superadmin can manage staff. The roles page cannot create a second superadmin, edit its own access, or grant vendor status. A vendor application still requires an independent review. Staff access is bound to the member and the verified WorkOS identity. A user must complete registration before appearing in the list.
+Only the superadmin can manage staff. The roles page cannot create a second superadmin, edit its own access, or grant seller verification. A vendor application still requires an independent review. Staff access is bound to the member and the verified WorkOS identity. A user must complete registration before appearing in the list.
 
 For a new installation, the database operator must confirm the owner independently and provision a single existing verified member in `ak_staff_access` with the matching `identity_id` and `superadmin=1`. Record that change in `ak_staff_log` in the same transaction. Keep owner recovery under database operator control. There is no public signup path for superadmin. The old `AKIBA_REVIEWERS` environment list grants administrator permissions only while no superadmin exists. Once provisioned, assign staff through the roles page and remove that legacy setting.
 
 | Access | How it is granted | Scope |
 | --- | --- | --- |
 | Customer | Verified account | Purchases, tickets, reports, support, vendor application |
-| Vendor | An independent reviewer approves a customer application | Seller dashboard, product and event publication, eligible payouts and promotions |
+| Vendor | Same verified account as the customer | Seller dashboard and private product and event drafts |
+| Approved vendor | Independent identity and payout review | Publishing, sales reports, eligible payouts and promotions |
 | Product editor | Vendor approval plus a current invitation to a seller’s team | Assigned products only, while both parties retain approval |
 | Door staff | Explicit event invitation to a verified email | Admission checks for that event |
 | Superadmin | Database owner setup | Staff access management, history and all administrator tools |
@@ -41,7 +42,9 @@ For a new installation, the database operator must confirm the owner independent
 | Payments reviewer | Superadmin | Purchases, sales reports, payouts, wallet verification, disputes and refund retries |
 | Catalogue manager | Superadmin | Categories and promotion packages |
 
-Customers apply from [My account](/account). Existing sellers must also apply. No one is automatically approved. Existing listings stay visible, but approval is required for new paid sales, creator payouts and publishing. Existing buyers retain their purchases. Affiliate wallet access remains separate.
+Open [My account](/account) and select **Shop** or **Start selling**. The same verified member ID owns purchases, tickets, products and events. Each authenticated request derives both marketplace roles from that identity. This includes existing members and requires no migration. Suspension removes seller access while preserving shopping and support.
+
+**Start selling** opens the [vendor dashboard](/dashboard). Prepare product and event drafts, then select **Verify seller details**. The review uses the same account. Approval unlocks publishing on the next request. No one is automatically approved. Existing listings stay visible, but approval is required for new paid sales, creator payouts and publishing. Existing buyers retain their purchases. Affiliate wallet access remains separate.
 
 Review [applications](/admin/vendors) using an independent secure identity check. Verify the applicant, business authority if applicable, contact details and ownership of the proposed payout method. Save only the verification case reference. Never request ID images, credentials or PINs through the form or support. The app records the reviewer, timestamp and decision. Rejected applicants can apply again. A UGX payout needs the approved number and the OTP-linked wallet. Stripe still verifies its connected account. A manual review does not automatically verify government records or establish regulatory compliance.
 

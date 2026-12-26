@@ -1,3 +1,4 @@
+import { VerificationNotice } from "./SellerHome";
 import { useEffect, useState, useRef } from "react";
 import { Button } from "@openuidev/react-ui/Button";
 import {
@@ -61,7 +62,9 @@ export function EventEditor({ event: e, wallet, user, mode }) {
         throw Error(
           "Your event was saved as a draft. Open Manage events to publish it.",
         );
-      location.assign("/events/" + id + "/manage");
+      location.assign(
+        user.vendorApproved ? "/events/" + id + "/manage" : "/dashboard",
+      );
     });
   }
   const inputTime = (field, label, required = true) => (
@@ -82,9 +85,12 @@ export function EventEditor({ event: e, wallet, user, mode }) {
     >
       <h1>{e ? "Edit event" : "Create an event"}</h1>
       <p>
-        Save a private draft or publish to Events. Dates and times use East
-        Africa Time (UTC+3).
+        {user.vendorApproved
+          ? "Save a private draft or publish to Events. "
+          : ""}
+        Dates and times use East Africa Time (UTC+3).
       </p>
+      <VerificationNotice user={user} />
       <section className="ug-card ug-stack">
         <h2>Event details</h2>
         <label>
@@ -251,7 +257,7 @@ export function EventEditor({ event: e, wallet, user, mode }) {
       </section>
       {types.some((t) => Number(t.price) > 0) && (
         <div className="ug-note">
-          {(mode === "disabled" || !wallet) && (
+          {user.vendorApproved && (mode === "disabled" || !wallet) && (
             <p>
               You can publish the event now. Paid tickets will open once Mobile
               Money is available and your payout wallet is linked. Free tickets
@@ -269,20 +275,22 @@ export function EventEditor({ event: e, wallet, user, mode }) {
       {error}
       <div className="ug-row">
         <button
-          className="ug-link"
+          className={user.vendorApproved ? "ug-link" : "ak-cta"}
           type="button"
           onClick={(evt) => save(evt.currentTarget.form, false)}
           disabled={busy}
         >
           Save draft
         </button>
-        <Button
-          type="button"
-          onClick={(evt) => save(evt.currentTarget.form, true)}
-          disabled={busy}
-        >
-          {busy ? "Saving…" : "Publish event"}
-        </Button>
+        {user.vendorApproved && (
+          <Button
+            type="button"
+            onClick={(evt) => save(evt.currentTarget.form, true)}
+            disabled={busy}
+          >
+            {busy ? "Saving…" : "Publish event"}
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -324,7 +332,11 @@ export function ManageList(props) {
           <h2>{e.title}</h2>
           <When event={e} />
           <span className="ug-link">
-            {e.mine ? "Dashboard" : "Open check-in"}
+            {e.mine
+              ? !props.user.vendorApproved && e.state === "draft"
+                ? "Edit draft"
+                : "Dashboard"
+              : "Open check-in"}
             <ArrowRight size={17} />
           </span>
         </a>

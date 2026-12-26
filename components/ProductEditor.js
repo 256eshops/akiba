@@ -1,3 +1,4 @@
+import { VerificationNotice } from "./SellerHome";
 import { useState, useEffect } from "react";
 import { Button } from "@openuidev/react-ui/Button";
 import { kindLabels, storeKey } from "../lib/categories";
@@ -207,6 +208,7 @@ function Delivery({ stores, store, setStore, product, canPublish }) {
 
 export default function ProductEditor({
   product: p,
+  user,
   mode,
   stores,
   origin,
@@ -242,14 +244,17 @@ export default function ProductEditor({
         : stores[0]);
   const unavailable = !stores.length || !!wallet?.suspended;
   const paused = mode === "disabled";
-  const canPublish = mobile && !unavailable && (paused || linked);
+  const canPublish =
+    user.vendorApproved && mobile && !unavailable && (paused || linked);
   const membership = kind === "membership";
   function save(e) {
     e.preventDefault();
     if (busy) return;
     const form = e.currentTarget;
     const publish =
-      (!mobile || canPublish) && e.nativeEvent.submitter?.name !== "saveDraft";
+      user.vendorApproved &&
+      (!mobile || canPublish) &&
+      e.nativeEvent.submitter?.name !== "saveDraft";
     if (!publish) {
       for (const name of ["title", "price", "cover"]) {
         const input = form.elements.namedItem(name);
@@ -293,6 +298,7 @@ export default function ProductEditor({
   return (
     <>
       <h1>{p.id ? "Edit product" : "New product"}</h1>
+      <VerificationNotice user={user} />
       {!p.id && (
         <a className="ug-link" href="/events/new">
           Organizing an event? Sell tickets →
@@ -313,7 +319,7 @@ export default function ProductEditor({
               maxLength="150"
               defaultValue={p.title}
               placeholder="e.g. Biology revision notes"
-              onBlur={(e) =>
+              onChange={(e) =>
                 setMatches(suggestions(e.target.value, "", categories))
               }
             />
@@ -360,7 +366,7 @@ export default function ProductEditor({
               {membership
                 ? "Monthly memberships are billed in USD."
                 : shillings
-                  ? paused && !unavailable
+                  ? user.vendorApproved && paused && !unavailable
                     ? mobile
                       ? "You can publish your listing now. Mobile Money checkout is paused."
                       : "Enter 0 for free access or at least UGX 1,000 for a paid listing."
@@ -485,19 +491,30 @@ export default function ProductEditor({
             <label>
               {selectedFile || p.filename
                 ? "Buyer instructions (optional)"
-                : "Content or upload a file above"}
+                : user.vendorApproved
+                  ? "Content or upload a file above"
+                  : "Buyer content (optional for drafts)"}
               <textarea
                 name="body"
-                required={!selectedFile && !p.filename}
+                required={user.vendorApproved && !selectedFile && !p.filename}
                 rows="3"
                 defaultValue={p.body}
                 placeholder="Content delivered after purchase"
               />
             </label>
-            <Button type="submit" disabled={busy}>
-              {p.published ? "Save changes" : "Publish product"}
-            </Button>
-            <button type="submit" name="saveDraft" value="1" disabled={busy}>
+            {user.vendorApproved && (
+              <Button type="submit" disabled={busy}>
+                {p.published ? "Save changes" : "Publish product"}
+              </Button>
+            )}
+            <button
+              className={!user.vendorApproved ? "ak-cta" : ""}
+              type="submit"
+              name="saveDraft"
+              formNoValidate
+              value="1"
+              disabled={busy}
+            >
               {p.published ? "Unpublish and save draft" : "Save draft"}
             </button>
           </fieldset>
@@ -522,7 +539,7 @@ export default function ProductEditor({
                     {paused ? "Publish listing" : "Publish and get share link"}
                   </Button>
                 </>
-              ) : unavailable ? (
+              ) : !user.vendorApproved ? null : unavailable ? (
                 <small>
                   {wallet?.suspended
                     ? "Your wallet is suspended. Publishing is paused."
@@ -549,7 +566,7 @@ export default function ProductEditor({
         {error}
         {progress && <span role="status">{progress}</span>}
       </Form>
-      {mobile && !paused && !unavailable && !linked && (
+      {user.vendorApproved && mobile && !paused && !unavailable && !linked && (
         <div id="payout-wallet">
           <Connect mode={mode} onLinked={() => setLinked(true)} />
         </div>

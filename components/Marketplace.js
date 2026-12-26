@@ -82,13 +82,21 @@ export function Header({ user, view }) {
       document.removeEventListener("keydown", dismiss);
     };
   }, [expanded]);
-  const create = user
-    ? user.vendor
-      ? "/create"
-      : "/account?apply=1"
-    : view === "sell"
-      ? "/login?next=/dashboard"
-      : "/sell";
+  const suspended = user?.vendorStatus === "suspended";
+  const selling =
+    user &&
+    (user.vendorApproved ||
+      ["dashboard", "edit", "create", "products"].includes(view));
+  const create = suspended
+    ? "/account"
+    : user
+      ? selling
+        ? "/create"
+        : "/dashboard"
+      : view === "sell"
+        ? "/login?next=/dashboard"
+        : "/sell";
+  const showDashboard = user && !suspended && view !== "dashboard";
   const nav = links.map(([href, name, Icon, views]) => (
     <a
       key={name}
@@ -106,7 +114,9 @@ export function Header({ user, view }) {
           <Brand />
           <nav aria-label="Marketplace">{nav}</nav>
           <div className="ak-actions">
-            {user?.vendor && <SaleAlerts key={user.id} member={user.id} />}
+            {user?.vendorApproved && (
+              <SaleAlerts key={user.id} member={user.id} />
+            )}
             <a
               className="ak-cart"
               href="/checkout"
@@ -135,20 +145,24 @@ export function Header({ user, view }) {
                         Signed in as {user.email}
                       </small>
                       <a href="/account">My account</a>
-                      {user.vendor ? (
+                      {!suspended && (
                         <>
                           <a href="/dashboard">Vendor dashboard</a>
                           <a href="/products">My products</a>
                           <a href="/events/manage">My events</a>
-                          <a href="/premium">Premium promotions</a>
+                          {user.vendorApproved ? (
+                            <a href="/premium">Premium promotions</a>
+                          ) : (
+                            <a href="/account?apply=1">Seller verification</a>
+                          )}
                         </>
-                      ) : (
-                        <a href="/account?apply=1">Vendor application</a>
                       )}
                       <StaffLinks user={user} />
                       <a href="/support">Get support</a>
                       <a href="/wallet">Mobile Money wallet</a>
-                      {user.vendor && <a href="/profile">My seller profile</a>}
+                      {user.vendorApproved && (
+                        <a href="/profile">My seller profile</a>
+                      )}
                       <a href="/settings">Settings</a>
                       <Form action="logout" label="Log out" />
                     </>
@@ -181,28 +195,15 @@ export function Header({ user, view }) {
                 </div>
               )}
             </div>
-            <a
-              className="ak-cta"
-              href={
-                user && !user.vendor
-                  ? "/account"
-                  : user && view !== "dashboard"
-                    ? "/dashboard"
-                    : create
-              }
-            >
-              {user && view !== "dashboard" ? (
-                <LayoutGrid size={18} />
-              ) : (
-                <Plus size={19} />
-              )}
-              {user && !user.vendor
+            <a className="ak-cta" href={showDashboard ? "/dashboard" : create}>
+              {showDashboard ? <LayoutGrid size={18} /> : <Plus size={19} />}
+              {suspended
                 ? "My account"
-                : user
-                  ? view === "dashboard"
-                    ? "Create"
-                    : "Dashboard"
-                  : "Start selling"}
+                : !selling
+                  ? "Start selling"
+                  : showDashboard
+                    ? "Dashboard"
+                    : "Create"}
             </a>
           </div>
         </div>
@@ -213,7 +214,7 @@ export function Header({ user, view }) {
           <span>
             <Plus size={23} />
           </span>
-          {user?.vendor ? "Create" : "Start selling"}
+          {suspended ? "My account" : selling ? "Create" : "Start selling"}
         </a>
         {nav.slice(2, 4)}
       </nav>

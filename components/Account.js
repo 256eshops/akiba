@@ -62,6 +62,21 @@ export default function Account({
         <Cards rows={rows} referrer={referrer} />
       </>
     );
+  if (!user.vendorApproved)
+    return (
+      <>
+        <h1>Account settings</h1>
+        <section className="panel pad">
+          <p>{user.email}</p>
+          <a href="/account">My account</a>
+          <a href="/settings/password">Account security</a>
+          <a href="/settings/advanced">Manage other devices</a>
+          {user.roles.includes("vendor") && (
+            <a href="/dashboard">Vendor dashboard</a>
+          )}
+        </section>
+      </>
+    );
   return (
     <>
       <h1>{view === "profile" ? "Profile" : "Settings"}</h1>

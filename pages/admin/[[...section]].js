@@ -302,7 +302,7 @@ function Profile({ item, user, tab }) {
       <div className="aa-panel">
         <div className="aa-row">
           <h2>{item.name || item.email}</h2>
-          <State value={item.vendor || "customer"} />
+          <State value={item.vendor || "unverified"} />
         </div>
         <p>
           {item.email} {item.handle && " · @" + item.handle}

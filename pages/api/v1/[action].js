@@ -128,7 +128,13 @@ export default async function handler(req, res) {
       (action === "premium" && body.action === "subscribe")
     ) {
       check(user, "Sign in first.", 401);
-      check(user.vendor, approvalMessage, 403);
+      check(
+        action === "upload"
+          ? user.roles.includes("vendor")
+          : user.vendorApproved,
+        approvalMessage,
+        403,
+      );
     }
     if (action === "support") return res.json(await supportAction(user, body));
     if (action === "referrals") return res.json(await setReferrals(user, body));

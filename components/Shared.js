@@ -49,7 +49,9 @@ export function Cards({ rows, edit = false, wishlist = false, referrer = "" }) {
           <div className="p-5 grid gap-3">
             <h3 className="text-xl">{p.title}</h3>
             <p>{p.description.slice(0, 160)}</p>
-            <a href={"/creator/" + p.owner}>{p.creator || "View creator"}</a>
+            {(!edit || !!p.published) && (
+              <a href={"/creator/" + p.owner}>{p.creator || "View creator"}</a>
+            )}
             <div className="flex items-center justify-between">
               <span className="price">
                 {!p.price ? "Free" : p.slug ? ugx(p.price) : money(p.price)}

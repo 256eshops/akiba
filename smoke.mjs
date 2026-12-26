@@ -480,7 +480,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     },
   );
   await t.test(
-    "New logins must explicitly register as customers before vendor review",
+    "One verified registration opens buying and the private seller dashboard",
     async () => {
       assert.match(await get("/"), /href="\/sell"/);
       assert.match(
@@ -499,10 +499,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         .getSetCookie()
         .find((c) => c.startsWith("registration="))
         .split(";")[0];
-      assert.match(
-        await get("/signup?finish=1", token),
-        /Create customer account/,
-      );
+      assert.match(await get("/signup?finish=1", token), /Create my account/);
       await post("auth/register", { name: "Test" }, token, 400);
       const response = await finishRegistration(base, pending);
       assert.equal(response.headers.get("location"), "/dashboard");
@@ -510,7 +507,12 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         .getSetCookie()
         .find((c) => c.startsWith("session="))
         .split(";")[0];
-      assert.match(await get("/account", cookie), /Apply to become a vendor/);
+      const accountPage = await get("/account", cookie);
+      assert.match(accountPage, /Start selling/);
+      assert.match(accountPage, /My purchases/);
+      assert.match(await get("/dashboard", cookie), /Recent drafts/);
+      assert.match(await get("/create", cookie), /Save draft/);
+      assert.doesNotMatch(await get("/events/new", cookie), /Publish event/);
       assert.equal(
         (await fetch(base + "/admin/vendors", { headers: { cookie } })).status,
         404,
@@ -924,7 +926,9 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       assert.deepEqual(user, {
         id: legacy.id,
         email: legacy.email,
-        vendor: false,
+        roles: ["customer", "vendor"],
+        vendorStatus: "unverified",
+        vendorApproved: false,
       });
       const linked = db
         .prepare("SELECT workos_id FROM members WHERE id=?")
@@ -1315,7 +1319,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
           "upload",
           { action: "part", id, part: 0, data: bytes.toString("base64") },
           buyer,
-          403,
+          404,
         );
         await api("upload", {
           action: "part",
@@ -2537,7 +2541,6 @@ test("Vendor decisions, content reports, privacy and immediate suspension", asyn
     for (const path of [
       "events/save",
       "events/manage",
-      "v1/upload",
       "v1/publish",
       "v1/visibility",
       "v1/premium",
@@ -2572,7 +2575,7 @@ test("Vendor decisions, content reports, privacy and immediate suspension", asyn
   await vendor(base, admin, review);
   await vendor(base, admin, review, 409);
   const owner = (await props("/account", seller)).user;
-  assert.equal(owner.vendor, true);
+  assert.equal(owner.vendorApproved, true);
   assert.ok(
     (await props("/admin/vendors", admin)).queue.some((v) => v.id === id),
   );
@@ -2734,6 +2737,22 @@ test("Vendor decisions, content reports, privacy and immediate suspension", asyn
     note: "Review of reported content",
   });
   await blocked();
+  await send(
+    "v1/upload",
+    { action: "begin", bytes: 10, kind: "pdf" },
+    seller,
+    403,
+  );
+  await post(
+    "save",
+    { ...product, published: "", saveDraft: "1" },
+    seller,
+    403,
+  );
+  await send("events/save", { ...event, publish: false }, seller, 403);
+  const suspended = (await props("/account", seller)).user;
+  assert.deepEqual(suspended.roles, ["customer"]);
+  await get("/library", seller);
   await vendor(base, seller, application, 409);
   assert.equal((await fetch(base + "/l/" + listing)).status, 404);
   assert.equal((await fetch(base + "/events/" + live.id)).status, 404);
@@ -2901,4 +2920,149 @@ test("Superadmin delegates scoped tools, audits role changes and revokes active 
       .get().n,
     1,
   );
+});
+
+test("One account keeps buyer history, personal drafts, verification status and sales", async (t) => {
+  const { base, get, signIn, account, post } = await storefront(t, false);
+  const identity = account();
+  const member = await signIn("signup", identity),
+    other = await signIn("signup", account()),
+    reviewer = await signIn("login", { email: "review@example.org" });
+  const props = async (path, cookie = member) =>
+    JSON.parse(
+      (await get(path, cookie)).match(
+        /<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s,
+      )[1],
+    ).props.pageProps;
+  const send = async (path, body, cookie = member, status = 200) => {
+    const r = await fetch(base + "/api/" + path, {
+      method: "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json();
+    assert.equal(r.status, status, path + JSON.stringify(data));
+    return data;
+  };
+  const status = async (path, cookie = "") =>
+    (await fetch(base + path, { headers: { cookie }, redirect: "manual" }))
+      .status;
+  const { user } = await props("/account");
+  assert.deepEqual(user.roles, ["customer", "vendor"]);
+  assert.equal(user.vendorStatus, "unverified");
+  assert.equal(user.staff, undefined);
+  assert.equal(await status("/admin", member), 404);
+  const product = {
+    title: "My private book",
+    category: "books",
+    price: "0",
+    body: "Private pages",
+    saveDraft: "1",
+  };
+  await post("save", { ...product, body: "" }, member);
+  const id = (await props("/products")).rows[0].id;
+  assert.equal(await status("/l/" + id), 404);
+  assert.equal(await status("/products/" + id + "/edit", other), 404);
+  await post("save", { ...product, id }, other, 403);
+  await post(
+    "save",
+    { ...product, id, published: "on", vendorApproved: "1" },
+    member,
+    403,
+  );
+  const asset = (
+    await send("v1/upload", {
+      action: "begin",
+      bytes: 1024,
+      kind: "pdf",
+      name: "sample.pdf",
+    })
+  ).asset;
+  await send(
+    "v1/upload",
+    { action: "part", id: asset, part: 0, data: "xxx" },
+    other,
+    404,
+  );
+  await post(
+    "save",
+    { ...product, currency: "UGX", price: "25000", title: "Private UGX book" },
+    member,
+  );
+  const time = (n) =>
+    new Date(Date.now() + 3600000 * (n + 3)).toISOString().slice(0, 16);
+  const event = {
+    title: "My private event",
+    organizer: "Authors",
+    venue: "Kampala",
+    description: "Book launch",
+    contact: "info@example.org",
+    starts: time(24),
+    ends: time(26),
+    capacity: 5,
+    types: [{ name: "Free", price: 0, capacity: 5 }],
+    publish: false,
+  };
+  const result = await send("events/save", event);
+  const path = "/events/" + result.id;
+  assert.equal(result.state, "draft");
+  assert.equal(await status(path), 404);
+  await get(path + "/edit", member);
+  assert.equal(await status(path + "/edit", other), 404);
+  await send(
+    "events/save",
+    { ...event, id: result.id, publish: true },
+    member,
+    403,
+  );
+  await send(
+    "events/manage",
+    { action: "publish", id: result.id },
+    member,
+    403,
+  );
+  const dashboard = await props("/dashboard");
+  assert.equal(dashboard.drafts.products.length, 2);
+  assert.equal(dashboard.drafts.events[0].id, result.id);
+  assert.equal((await props("/dashboard", other)).drafts.products.length, 0);
+  const pending = await vendor(base, member, application);
+  assert.match(await get("/dashboard", member), /Verification in progress/);
+  await post("save", { ...product, id, title: "Updated book" }, member);
+  await send("events/save", { ...event, id: result.id }, member);
+  await vendor(base, reviewer, { ...decision, id: pending.id });
+  const signedIn = await signIn("login", identity);
+  const approved = (await props("/dashboard", signedIn)).user;
+  assert.equal(approved.id, user.id);
+  assert.equal(approved.vendorApproved, true);
+  await post(
+    "save",
+    { ...product, title: "Missing content", body: "", published: "on" },
+    signedIn,
+    400,
+  );
+  await post(
+    "save",
+    { ...product, id, published: "on", saveDraft: "" },
+    signedIn,
+  );
+  await send("events/manage", { id: result.id, action: "publish" }, signedIn);
+  await get(path);
+  await post("buy", { id }, other);
+  assert.equal((await props("/library", other)).rows[0].id, id);
+  assert.equal((await props("/dashboard", other)).drafts.products.length, 0);
+  assert.equal((await props("/dashboard", member)).rows[0].product, id);
+  const buyerCheck = await vendor(base, other, {
+    ...application,
+    wallet: "0771230033",
+  });
+  await vendor(base, reviewer, { ...decision, id: buyerCheck.id });
+  await post(
+    "save",
+    { ...product, title: "Second book", published: "on", saveDraft: "" },
+    other,
+  );
+  const second = (await props("/products", other)).rows[0].id;
+  await post("buy", { id: second }, member);
+  assert.equal((await props("/library", signedIn)).rows[0].id, second);
+  assert.equal((await props("/library", other)).rows[0].id, id);
 });
