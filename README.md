@@ -12,7 +12,7 @@ Before deployment, apply [the events migration](supabase/migrations/202606030000
 
 [Browse all categories](/discover?categories=all) searches the original 365 category paths alongside six local stores and their subcategories. A parent includes its descendants. Use Filters to narrow by product type, language, seller verification, price and currency. A range uses UGX unless USD is selected. Price ordering groups results by currency. Language and verification apply to listings with that information.
 
-[Create account](/signup) starts WorkOS email verification. New identities coming through either registration or sign-in confirm a name and the terms before AKIBA creates one account for shopping and selling. The private registration token expires after ten minutes and works once. Existing verified members keep their ID, purchase history and tickets.
+[Create account](/signup) opens WorkOS AuthKit directly. The first successful WorkOS sign-up or sign-in with a verified email creates one AKIBA account for shopping and selling and returns the user to the requested page. AKIBA asks for no additional email code or registration form. Existing members keep their ID, purchase history and tickets. A name provided by WorkOS is optional. A zero value in `ak_customers.accepted` means no explicit terms acceptance was recorded. Seller verification remains separate.
 
 Apply the [support migration](supabase/migrations/20261226103547_vendor_support.sql), [vendor access migration](supabase/migrations/20261226142157_vendor_access.sql) and [staff roles migration](supabase/migrations/20261226153145_staff_roles.sql) in order before deploying. Keep these tables private.
 
