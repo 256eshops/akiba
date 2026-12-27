@@ -300,6 +300,17 @@ export function Browse({ category, query, sort, filters, showCategories }) {
             </div>
             <Artwork row={current} style={style} />
           </section>
+          {style === "scholar" && (
+            <nav aria-label="Scholar courses" className="sc-entry">
+              <a href="/scholar">
+                <GraduationCap size={21} />
+                Browse courses <ChevronRight size={16} />
+              </a>
+              <a href="/scholar/new">
+                Create course <ArrowUpRight size={16} />
+              </a>
+            </nav>
+          )}
           {!query && <Topics {...{ paths, category, link }} />}
         </>
       ) : (
