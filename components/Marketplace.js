@@ -91,7 +91,7 @@ export function Header({ user, view }) {
   );
 }
 
-function SearchBar({ search = "", category, sort, filters }) {
+function SearchBar({ search = "", category, sort, filters, placeholder }) {
   return (
     <form action="/discover" role="search" className="ak-search">
       <Search size={21} />
@@ -101,7 +101,7 @@ function SearchBar({ search = "", category, sort, filters }) {
         id="search"
         name="query"
         defaultValue={search}
-        placeholder="Search products, creators, courses…"
+        placeholder={placeholder || "Search products, creators, courses…"}
       />
       <Hidden values={{ category, sort, ...filters }} />
       <Button size="large" type="submit" aria-label="Search">
@@ -276,22 +276,28 @@ function Explore({
   setList,
   rows,
 }) {
-  const { categoryName } = useCategories();
+  const { categoryName, styleFor } = useCategories();
   const current = { query: search, category, sort, filters };
   return (
     <>
-      <div className="ak-explore">
-        <h1>Explore</h1>
-        <SearchBar {...{ search, category, sort, filters }} />
+      <div className="ex-tools">
+        <SearchBar
+          {...{ search, category, sort, filters }}
+          placeholder={
+            styleFor(category) === "books" ? "Search books" : "Search products"
+          }
+        />
+        <Filters {...current} />
       </div>
       <Browse {...current} showCategories={showCategories} />
-      <Filters {...current} />
-      <div className="ak-heading ak-results">
+      <div className="ex-title ex-results">
         <h2>
           {search
-            ? "Results for “" + search + "”"
-            : categoryName(category) || "All products"}{" "}
-          <small>({rows.length})</small>
+            ? "Results"
+            : category === "books" && categoryName(category) === "Books"
+              ? "All books"
+              : "Products"}{" "}
+          <small>{rows.length}</small>
         </h2>
         <div>
           <select
@@ -395,7 +401,7 @@ export default function Marketplace(props) {
           </a>
         </>
       )}
-      <section className="ak-section">
+      <section className={view === "discover" ? "ex-page" : "ak-section"}>
         {view === "discover" ? (
           <Explore {...props} list={list} setList={setList} />
         ) : (
