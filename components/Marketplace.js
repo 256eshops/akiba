@@ -7,12 +7,7 @@ import { Input } from "@openuidev/react-ui/Input";
 import {
   ArrowRight,
   Bookmark,
-  Camera,
-  BookOpen,
-  GraduationCap,
-  Sprout,
-  Headphones,
-  House,
+  Wallet,
   ArrowUp,
   Ticket,
   ChevronRight,
@@ -28,14 +23,13 @@ import {
   Play,
   Pause,
 } from "lucide-react";
-import { storeKeys, examples, ugx } from "../lib/market";
+import { examples, ugx } from "../lib/market";
 import { Preview, MobileBuy } from "./Uganda";
 import { sharePath } from "../lib/uganda";
 import { money } from "../lib/price";
-import { categoryMedia } from "../lib/categories";
-import { Browse, Filters, Hidden } from "./Discovery";
+import { Print } from "./PageIntro";
+import { Artwork, Browse, Filters, Hidden } from "./Discovery";
 
-const icons = [GraduationCap, Sprout, BookOpen, Headphones, Camera, House];
 export function Brand() {
   return (
     <a href="/" className="ak-brand">
@@ -127,7 +121,7 @@ function CategoryTiles() {
           .filter((r) => r.featured)
           .map(({ path, name, subtitle, icon, image }) => {
             const section = styleFor(path);
-            const Icon = icons[storeKeys.indexOf(section)] || BookOpen;
+
             return (
               <a
                 className={"ak-tile " + (section || "scholar")}
@@ -135,11 +129,7 @@ function CategoryTiles() {
                 key={path}
               >
                 <span>
-                  {icon || image ? (
-                    <img src={categoryMedia(icon || image)} alt="" />
-                  ) : (
-                    <Icon size={29} strokeWidth={1.9} />
-                  )}
+                  <Artwork row={{ image: icon || image }} style={section} />
                 </span>
                 <div>
                   <strong>{name}</strong>
@@ -179,10 +169,10 @@ export function Cover({ item }) {
         src={item.cover}
       />
     );
-  const Icon = icons[storeKeys.indexOf(section)] || BookOpen;
+
   return (
-    <div className={"ak-art ak-blank " + (section || "shamba")}>
-      <Icon size={76} strokeWidth={1.35} />
+    <div className="ak-art ak-collection-cover">
+      <Artwork style={section} />
     </div>
   );
 }
@@ -235,16 +225,7 @@ function CatalogCard({ item, selected, toggle, featured }) {
         }
       >
         <div className="ak-frame">
-          {featured &&
-          !item.sample &&
-          !item.cover &&
-          storeKeys.includes(section) ? (
-            <div className="ak-art ak-collection-cover">
-              <img src={"/images/collections/" + section + ".webp"} alt="" />
-            </div>
-          ) : (
-            <Cover item={item} />
-          )}
+          <Cover item={item} />
           {item.sponsored && <span className="ak-sponsored">Sponsored</span>}
           {item.id === "afro-fusion" && (
             <span className="ak-play">
@@ -388,31 +369,36 @@ export default function Marketplace(props) {
         <>
           <section className="ak-banner">
             <h1>
-              {firstName ? "Hello, " + firstName : "Welcome to AKIBA"}{" "}
-              <span>👋</span>
+              {firstName ? (
+                "Hello, " + firstName
+              ) : (
+                <>
+                  Welcome to <span>AKIBA</span>
+                </>
+              )}
             </h1>
-            <p>
-              From Kampala to your phone. Discover study guides, house plans and
-              more.
-            </p>
-            <SearchBar />
+            <p>Books, courses and more from Ugandan creators.</p>
+            <SearchBar placeholder="Search the marketplace" />
           </section>
-          <a href="/earn" className="ak-earn-strip">
-            <span>
-              <strong>Earn with AKIBA</strong> · Share products and earn 10% on
-              eligible sales
-            </span>
-            <ArrowRight size={20} />
-          </a>
           <CategoryTiles />
-          <a href="/events" className="ev-callout">
-            <Ticket size={26} />
-            <span>
-              <strong>Events in Uganda</strong>
-              <small>Find tickets or host an event</small>
-            </span>
-            <ArrowRight size={22} />
-          </a>
+          <nav aria-label="More on AKIBA" className="ak-highlights">
+            <a href="/events">
+              <Ticket size={21} />
+              <span>
+                <strong>Events in Uganda</strong>
+                <small>Find tickets or host an event</small>
+              </span>
+              <ArrowRight size={18} />
+            </a>
+            <a href="/earn">
+              <Wallet size={21} />
+              <span>
+                <strong>Earn with AKIBA</strong>
+                <small>Earn 10% on eligible referrals</small>
+              </span>
+              <ArrowRight size={18} />
+            </a>
+          </nav>
         </>
       )}
       <section className={view === "discover" ? "ex-page" : "ak-section"}>
@@ -420,7 +406,7 @@ export default function Marketplace(props) {
           <Explore {...props} list={list} setList={setList} />
         ) : (
           <div className="ak-heading">
-            <h2>{home ? "Featured picks" : "Saved products"}</h2>
+            {home ? <h2>Featured picks</h2> : <h1>Saved products</h1>}
             <a href="/discover">
               {home ? "View all" : "Explore"}
               <ArrowRight />
@@ -442,6 +428,7 @@ export default function Marketplace(props) {
         </div>
         {!items.length && (
           <div className="ak-empty">
+            <Print art="journal" />
             <h3>
               {view === "saved"
                 ? "Your saved collection is empty"
@@ -471,12 +458,19 @@ const creatorGuides = [
     "149-publish-your-first-product",
     "Publish your first product",
     "Files, covers and pricing",
+    "journal",
   ],
-  ["13-getting-paid", "How creators get paid", "Mobile Money and Stripe"],
+  [
+    "13-getting-paid",
+    "How creators get paid",
+    "Mobile Money and Stripe",
+    "wallet",
+  ],
   [
     "3002-sell-tickets-and-check-in-guests",
     "Sell event tickets",
     "Bookings and guest check-in",
+    "tickets",
   ],
 ];
 
@@ -493,9 +487,9 @@ function CreatorGuides() {
         </a>
       </div>
       <div className="ak-guides">
-        {creatorGuides.map(([slug, title, description]) => (
+        {creatorGuides.map(([slug, title, description, art]) => (
           <a href={"/help/article/" + slug} key={slug}>
-            <span aria-hidden="true" />
+            <Print art={art} />
             <div>
               <h3>{title}</h3>
               <p>{description}</p>
@@ -616,11 +610,6 @@ function Detail({
         </div>
         <div className="ak-info">
           <h1>{item.title}</h1>
-          {!item.sample && (
-            <a className="ug-link" href={"/support?report=product-" + item.id}>
-              Report this product
-            </a>
-          )}
           <div className="ak-author">
             <CircleUserRound size={20} />
             By{" "}
@@ -633,6 +622,14 @@ function Detail({
             )}
           </div>
           <p>{item.description}</p>
+          {!item.sample && (
+            <a
+              className="ug-link ak-report"
+              href={"/support?report=product-" + item.id}
+            >
+              Report this product
+            </a>
+          )}
           {mobile ? (
             <MobileBuy
               {...{ item, mobile, user, wallet, mode, referrer, origin }}

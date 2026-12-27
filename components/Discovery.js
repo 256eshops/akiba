@@ -82,7 +82,7 @@ const symbols = new Map([
   ["scholar/revision-courses", GraduationCap],
 ]);
 
-function Artwork({ row, style }) {
+export function Artwork({ row = {}, style }) {
   const image = row.image || row.icon;
   if (image)
     return <img src={categoryMedia(image)} alt="" className="ex-upload" />;

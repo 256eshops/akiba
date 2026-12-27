@@ -1,3 +1,4 @@
+import { EmptyCollection } from "./PageIntro";
 import { Button } from "@openuidev/react-ui/Button";
 import { ugx } from "../lib/market";
 import { money } from "../lib/price";
@@ -16,15 +17,21 @@ const manageInWallet = (p) => p.slug && !p.mobile_draft;
 export function Cards({ rows, edit = false, wishlist = false, referrer = "" }) {
   return (
     <div className="cards">
-      {!rows.length && (
-        <p>
-          {edit
-            ? "Create your first product."
-            : wishlist
-              ? "Save a product from its page to add it here."
-              : "No matching products."}
-        </p>
-      )}
+      {!rows.length &&
+        (edit ? (
+          <EmptyCollection
+            title="Create your first product."
+            description="Your drafts and published products will appear here."
+            action={null}
+          />
+        ) : wishlist ? (
+          <EmptyCollection
+            title="Your wishlist is empty"
+            description="Save a product from its page to add it here."
+          />
+        ) : (
+          <p>No matching products.</p>
+        ))}
       {rows.map((p, i) => (
         <article className="panel" key={p.id}>
           <a

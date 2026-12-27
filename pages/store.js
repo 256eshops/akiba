@@ -80,7 +80,7 @@ export default function Store(props) {
     </main>
   ) : (
     <div className="store ak-store">
-      <main>
+      <main className={view === "checkout" ? "ak-checkout" : undefined}>
         <Component {...props} />
       </main>
     </div>

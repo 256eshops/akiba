@@ -199,22 +199,6 @@ body:has(.ak-workspace dialog[open]) {
   align-content: start;
   color: var(--pine);
 }
-.ak-customer-cards a > svg {
-  background: #e5f3e9;
-  padding: 10px;
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-  margin-bottom: 12px;
-}
-.ak-customer-cards a:nth-child(2) > svg {
-  background: #ffedcd;
-  color: #8c4d0c;
-}
-.ak-customer-cards a:nth-child(3) > svg {
-  background: #e7edfc;
-  color: #394d91;
-}
 .ak-customer-cards strong {
   font-size: 18px;
 }
@@ -280,10 +264,6 @@ body:has(.ak-workspace dialog[open]) {
     column-gap: 14px;
     row-gap: 2px;
     padding: 14px;
-  }
-  .ak-customer-cards a > svg {
-    grid-row: span 2;
-    margin: 0;
   }
   .ak-customer-cards strong {
     font-size: 16px;

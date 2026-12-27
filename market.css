@@ -63,8 +63,7 @@
 .ak-qty,
 .ak-player,
 .ak-filters,
-.ak-filters a,
-.ak-tile {
+.ak-filters a {
   display: flex;
   align-items: center;
 }
@@ -114,8 +113,7 @@
 .ak-bookmark,
 .ak-play,
 .ak-player button,
-.ak-results button,
-.ak-tile > span {
+.ak-results button {
   display: grid;
   place-items: center;
 }
@@ -194,46 +192,6 @@
 }
 .ak-dock {
   display: none;
-}
-.ak-banner {
-  margin-top: 28px;
-  border-radius: 24px;
-  min-height: clamp(250px, 21vw, 300px);
-  padding: 32px 4%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  background: #fff1d4 url(/images/akiba-hero.webp) right center / auto 100%
-    no-repeat;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-.ak-banner::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, #fff0d4 17%, #fff0d400 47%);
-}
-.ak-banner h1 {
-  color: #103c2a;
-  font-size: clamp(36px, 3.7vw, 52px);
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  max-width: 55%;
-  overflow-wrap: anywhere;
-}
-.ak-banner h1 span {
-  display: inline-block;
-  font-size: 0.86em;
-}
-.ak-banner p {
-  margin: 7px 0 24px;
-  font-size: clamp(15px, 1.3vw, 18px);
-  color: #42503f;
-  font-weight: 480;
 }
 .ak-search {
   background: white;
@@ -335,38 +293,6 @@
   --block: #afe2cd;
   --ink: #125f49;
 }
-.ak-tile {
-  background: var(--paper);
-  border-radius: 15px;
-  gap: 11px;
-  padding: 20px 15px;
-  transition:
-    transform 0.17s,
-    box-shadow 0.17s;
-  min-height: 96px;
-}
-.ak-tile > span {
-  background: var(--block);
-  color: var(--ink);
-  width: 47px;
-  height: 47px;
-  border-radius: 13px;
-  flex: none;
-}
-.ak-tile strong,
-.ak-tile small {
-  display: block;
-}
-.ak-tile strong {
-  font-size: 18px;
-  letter-spacing: -0.035em;
-  font-weight: 750;
-}
-.ak-tile small {
-  font-size: 13px;
-  line-height: 1.35;
-  color: #454e43;
-}
 .ak-tile:hover,
 .ak-card:hover {
   transform: translateY(-3px);
@@ -408,12 +334,6 @@
 div.ak-art {
   background-image: url(/images/akiba-covers.webp);
   background-size: 202% 303%;
-}
-div.ak-blank {
-  display: grid;
-  place-items: center;
-  background: var(--paper);
-  color: var(--ink);
 }
 .ak-bookmark,
 .ak-play {
@@ -528,16 +448,19 @@ div.ak-blank {
   }
 }
 .ak-picks .ak-card > a { flex-direction: var(--pick-direction, column); }
-.ak-picks .ak-collection-cover {
-  background: #fff1d6;
-  padding: 5px;
+div.ak-collection-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--green);
+  background: var(--cream);
 }
 .ak-collection-cover img {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 5%;
+  width: 90%;
+  height: 90%;
   object-fit: contain;
-  mix-blend-mode: multiply;
-  filter: brightness(1.17) saturate(.92);
 }
 .ak-pick-action { display: none; }
 .ak-picks .ak-card:only-child strong { margin-top: 0; }
@@ -580,16 +503,16 @@ div.ak-blank {
     padding-left: 2px;
   }
   .ak-picks .ak-card:last-child:nth-child(odd) strong {margin-top: 0;}
-  .ak-picks .ak-card:last-child:nth-child(odd) .ak-blank svg {width: 50%;}
   .ak-picks .ak-sponsored {font-size: 11px; left: 4px; padding: 3px 6px;}
 }
-.ak-learning .ak-heading h2 {
+.ak-section > .ak-heading :is(h1, h2),
+.ev-top h2 {
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(26px, 3vw, 38px);
   letter-spacing: -.045em;
   color: var(--pine);
 }
-.ak-learning .ak-heading a {
+.ak-section > .ak-heading a {
   min-height: 44px;
 }
 .ak-guides {
@@ -623,14 +546,7 @@ div.ak-blank {
 .akiba .ak-guides a:focus-visible {
   outline-offset: -4px;
 }
-.ak-guides a > span {
-  aspect-ratio: 1;
-  width: 100%;
-  background: url(/images/creator-guides.webp) left center / 300% 100% no-repeat;
-  mix-blend-mode: multiply;
-}
-.ak-guides a:nth-child(2) > span { background-position: center; }
-.ak-guides a:nth-child(3) > span { background-position: right center; }
+.ak-guides .ak-print { width: 100%; }
 .ak-guides h3 {
   font-size: clamp(16px, 1.4vw, 19px);
   letter-spacing: -.025em;
@@ -1068,30 +984,6 @@ div.ak-blank {
   .ak-wrap {
     width: 92%;
   }
-  .ak-categories {
-    gap: 11px;
-  }
-  .ak-tile {
-    gap: 8px;
-    padding: 15px 10px;
-    min-height: 88px;
-  }
-  .ak-tile > span {
-    width: 39px;
-    height: 42px;
-  }
-  .ak-tile svg {
-    width: 25px;
-  }
-  .ak-tile small {
-    font-size: 12px;
-  }
-  .ak-tile strong {
-    font-size: 17px;
-  }
-  .ak-banner .ak-search {
-    max-width: 48%;
-  }
   .ak-grid {
     gap: 16px;
   }
@@ -1103,18 +995,6 @@ div.ak-blank {
   .ak-header nav svg,
   .ak-divider {
     display: none;
-  }
-  .ak-banner {
-    min-height: 225px;
-    background-size: auto 95%;
-    background-position: right bottom;
-  }
-  .ak-banner::before {
-    background: linear-gradient(90deg, #fff0d4 30%, #fff0d400 62%);
-  }
-  .ak-banner p {
-    max-width: 43%;
-    margin-bottom: 18px;
   }
   .ak-search {
     height: 53px;
@@ -1129,19 +1009,6 @@ div.ak-blank {
   }
   .ak-brand img {
     width: 32px;
-  }
-  .ak-categories {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 13px;
-  }
-  .ak-tile {
-    padding: 12px 18px;
-    min-height: 77px;
-    gap: 14px;
-  }
-  .ak-tile > span {
-    height: 43px;
-    width: 43px;
   }
   .ak-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1206,18 +1073,6 @@ div.ak-blank {
   .ak-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ak-banner {
-    background-size: auto 100%;
-    background-position: right center;
-    margin-top: 18px;
-    padding: 25px 22px;
-  }
-  .ak-banner::before {
-    background: linear-gradient(90deg, #fff0d4 35%, #fff0d400 67%);
-  }
-  .ak-banner .ak-search {
-    max-width: 55%;
-  }
   .ak-detail-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -1235,19 +1090,6 @@ div.ak-blank {
   }
 }
 @media (max-width: 740px) {
-  .ak-banner {
-    min-height: 210px;
-    background-size: auto 100%;
-  }
-  .ak-banner h1 {
-    font-size: 30px;
-  }
-  .ak-banner p {
-    font-size: 14px;
-  }
-  .ak-banner::before {
-    background: linear-gradient(90deg, #fff0d4 37%, #fff0d400 62%);
-  }
   .ak-detail-grid {
     grid-template-columns: 1fr;
     gap: 18px;
@@ -1263,16 +1105,6 @@ div.ak-blank {
   .ak-search {
     width: 100%;
     max-width: 100%;
-  }
-  .ak-tile {
-    padding: 12px;
-    gap: 10px;
-  }
-  .ak-tile small {
-    font-size: 11px;
-  }
-  .ak-categories {
-    gap: 10px;
   }
   .ak-search button span {
     display: none;
@@ -1291,9 +1123,6 @@ div.ak-blank {
   }
   .ak-card-content {
     padding: 12px;
-  }
-  .ak-banner .ak-search {
-    max-width: 64%;
   }
   .ak-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1335,32 +1164,6 @@ div.ak-blank {
   .ak-brand img {
     width: 30px;
   }
-  .ak-banner {
-    margin-top: 12px;
-    min-height: 0;
-    padding: 22px 15px 15px;
-    background-position: right 0 top 0;
-    background-size: auto 76%;
-    border-radius: 18px;
-  }
-  .ak-banner::before {
-    background:
-      linear-gradient(0deg, #fff0d4 21%, #fff0d400 48%),
-      linear-gradient(90deg, #fff0d4 39%, #fff0d400 65%);
-  }
-  .ak-banner h1 {
-    font-size: clamp(21px, 6vw, 30px);
-    max-width: 66%;
-  }
-  .ak-banner p {
-    font-size: 13px;
-    line-height: 1.4;
-    margin: 8px 0 18px;
-    max-width: 55%;
-  }
-  .ak-banner .ak-search {
-    max-width: 100%;
-  }
   .ak-search {
     height: 47px;
     border-radius: 12px;
@@ -1374,28 +1177,6 @@ div.ak-blank {
   }
   .ak-search > svg {
     width: 18px;
-  }
-  .ak-categories {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ak-tile {
-    gap: 4px;
-    flex-direction: column;
-    justify-content: center;
-    text-align: center;
-    padding: 12px 4px;
-    border-radius: 13px;
-  }
-  .ak-tile > span {
-    width: 39px;
-    height: 38px;
-    border-radius: 10px;
-  }
-  .ak-tile strong {
-    font-size: 16px;
-  }
-  .ak-tile small {
-    font-size: 12px;
   }
   .ak-heading a {
     font-size: 14px;
@@ -1524,20 +1305,6 @@ div.ak-blank {
   }
 }
 @media (max-width: 360px) {
-  .ak-banner {
-    background-size: auto 63%;
-  }
-  .ak-banner::before {
-    background:
-      linear-gradient(0deg, #fff0d4 35%, #fff0d400 56%),
-      linear-gradient(90deg, #fff0d4 44%, #fff0d400 66%);
-  }
-  .ak-banner p {
-    max-width: 56%;
-  }
-  .ak-banner h1 {
-    max-width: 70%;
-  }
   .ak-card strong {
     font-size: 14px;
   }
@@ -1631,11 +1398,6 @@ div.ak-blank {
   color: var(--green);
   font-weight: 650;
 }
-.ak-public article {
-  padding: clamp(22px, 5vw, 55px);
-  background: #fff2db;
-  border-radius: 24px;
-}
 .ak-public h2 {
   margin: 22px 0 14px;
 }
@@ -1644,8 +1406,7 @@ div.ak-blank {
   line-height: 1.75;
   max-width: 66ch;
 }
-.ak-public .ak-cta,
-.ak-public form {
+.ak-public article > .ak-cta {
   margin: 24px 0 0;
 }
 .ak-public form .ak-cta {
@@ -1667,46 +1428,31 @@ div.ak-blank {
   margin-top: 32px;
 }
 .ak-articles a {
+  position: relative;
   border: 1px solid var(--line);
   background: white;
   border-radius: 15px;
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  align-items: start;
+  padding: 19px 46px 19px 19px;
 }
 .ak-articles a:hover {
   border-color: var(--green);
 }
 .ak-articles h2 {
-  margin-top: 0;
-  font-size: 21px;
+  margin: 0 0 6px;
+  font-size: 18px;
 }
 .ak-articles p {
   color: var(--muted);
-  margin-bottom: 24px;
+  font-size: 15px;
 }
 .ak-articles svg {
-  margin-top: auto;
+  position: absolute;
+  width: 18px;
+  right: 16px;
+  top: 18px;
   color: var(--green);
 }
 @media (max-width: 600px) {
-  .ak-banner {
-    background-size: auto min(31vw, 76%);
-  }
-  .ak-banner::before {
-    background:
-      linear-gradient(0deg, #fff0d4 31%, #fff0d400 48%),
-      linear-gradient(90deg, #fff0d4 42%, #fff0d4da 52%, #fff0d400 66%);
-  }
-  .ak-banner h1 {
-    max-width: 58%;
-    font-size: clamp(19px, 5.8vw, 30px);
-  }
-  .ak-banner p {
-    max-width: 53%;
-    font-size: clamp(12px, 3.3vw, 15px);
-  }
   .ak-public nav {
     gap: 14px;
   }
@@ -2273,7 +2019,6 @@ div.ak-blank {
   text-decoration: underline;
   padding: 0 10px 0 0;
 }
-.ak-tile img,
 .category-thumb,
 .ca-list img {
   width: 36px;
@@ -2287,10 +2032,6 @@ div.ak-blank {
 }
 .ak-paths a:has(.category-thumb) svg {
   margin-left: auto;
-}
-.ak-tile div {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .category-banner {
   display: block;
@@ -2472,11 +2213,6 @@ div.ak-blank {
   font-size: clamp(32px, 5vw, 52px);
   line-height: 1.1;
   margin-bottom: 12px;
-}
-.ak-selling > p {
-  font-size: 17px;
-  color: #465c50;
-  max-width: 630px;
 }
 .ak-selling .ak-seller-entry {
   margin-top: 20px;
@@ -2682,20 +2418,17 @@ div.ak-blank {
   margin: 0;
   border: none;
 }
-.ak-earn-strip, .ak-sale-split, .ak-earn .ak-earn-intro {
+.ak-sale-split, .ak-earn .ak-earn-intro {
   background: #eaf5ea;
   border-radius: 16px;
   padding: 16px;
   color: var(--pine);
 }
-.ak-earn-strip, .ak-earn-payment {
+.ak-earn-payment {
   display: flex;
   gap: 14px;
   align-items: center;
   justify-content: space-between;
-}
-.ak-earn-strip svg {
-  flex: none;
 }
 .ak-earn-tabs, .ak-category-picks {
   display: flex;

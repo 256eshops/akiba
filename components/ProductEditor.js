@@ -297,13 +297,15 @@ export default function ProductEditor({
     );
   return (
     <>
-      <h1>{p.id ? "Edit product" : "New product"}</h1>
+      <div className="ak-editor-title">
+        <h1>{p.id ? "Edit product" : "New product"}</h1>
+        {!p.id && (
+          <a className="ug-link" href="/events/new">
+            Organizing an event? Sell tickets →
+          </a>
+        )}
+      </div>
       <VerificationNotice user={user} />
-      {!p.id && (
-        <a className="ug-link" href="/events/new">
-          Organizing an event? Sell tickets →
-        </a>
-      )}
       <Form
         className="panel pad ak-editor"
         action="save"

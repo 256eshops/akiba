@@ -1,3 +1,4 @@
+import { EmptyCollection } from "./PageIntro";
 import { VerificationNotice } from "./SellerHome";
 import { ugx } from "../lib/market";
 import ProductEditor from "./ProductEditor";
@@ -80,11 +81,10 @@ export default function Shop({
       <>
         <h1>Checkout</h1>
         {!rows.length ? (
-          <div className="panel pad">
-            <h2>Your cart is empty</h2>
-            <p>Find your next course, book or digital download.</p>
-            <a href="/discover">Explore products →</a>
-          </div>
+          <EmptyCollection
+            title="Your cart is empty"
+            description="Find your next course, book or digital download."
+          />
         ) : (
           <>
             {rows.map((r) => (
@@ -129,6 +129,7 @@ export default function Shop({
               <Form className="bar" action="coupon" label="Apply">
                 <input
                   name="code"
+                  aria-label="Discount code"
                   placeholder="Discount code"
                   defaultValue={rows[0].code}
                 />
@@ -141,8 +142,10 @@ export default function Shop({
                   You may also like <a href={"/l/" + o.id}>{o.title}</a>
                 </p>
               ))}
-            <div className="panel pad">
-              <h2>Subtotal {amount ? money(amount) : "Free"}</h2>
+            <div className="panel pad ak-subtotal">
+              <h2>
+                Subtotal <span>{amount ? money(amount) : "Free"}</span>
+              </h2>
               {!user && p.kind === "membership" ? (
                 <a className="btn" href={login}>
                   Log in to check out
@@ -193,7 +196,15 @@ export default function Shop({
       <a href={archived ? "/library" : "/library?archived=1"}>
         {archived ? "All purchases" : "Archived purchases"}
       </a>
-      {!rows.length && <p className="my-6">No purchases here yet.</p>}
+      {!rows.length &&
+        (archived ? (
+          <p className="my-6">No archived purchases.</p>
+        ) : (
+          <EmptyCollection
+            title="No purchases here yet."
+            description="Your free downloads and USD purchases will appear here."
+          />
+        ))}
       {rows.map((r) => (
         <article key={r.receipt} className="panel pad">
           <h2>

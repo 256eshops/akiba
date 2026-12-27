@@ -1,3 +1,4 @@
+import { PageIntro } from "../components/PageIntro";
 import { verificationRequired } from "../lib/seller-settings";
 import { ArrowRight, Check, Megaphone } from "lucide-react";
 import { Header, Footer } from "../components/Marketplace";
@@ -32,37 +33,40 @@ export default function Sell({ user, origin, offers, enabled, required }) {
       />
       <Header view="sell" user={user} />
       <main className="ak-wrap ak-selling">
-        <h1>Sell on AKIBA</h1>
-        <p>
-          Use your AKIBA account to shop, sell products and host events.{" "}
-          {required
-            ? "Save drafts right away and verify your seller details to publish and get paid."
-            : "Sign in to start publishing. Connect a payout account to get paid."}
-        </p>
-        <div className="ug-row ak-seller-entry">
-          {user ? (
-            <a
-              className="ak-cta"
-              href={
-                user.vendorStatus === "suspended" ? "/account" : "/dashboard"
-              }
-            >
-              {user.vendorStatus === "suspended"
-                ? "View account"
-                : user.canSell
-                  ? "Vendor dashboard"
-                  : "Start selling"}{" "}
-              <ArrowRight size={18} />
-            </a>
-          ) : (
-            <>
-              <a className="ak-cta" href="/signup?next=/dashboard">
-                Create account
+        <PageIntro
+          title="Sell on AKIBA"
+          art="journal"
+          description={
+            required
+              ? "Sell products and host events with your AKIBA account. Save drafts now and verify your details to publish and get paid."
+              : "Sign in to publish products and host events. Connect a payout account to get paid."
+          }
+        >
+          <div className="ug-row ak-seller-entry">
+            {user ? (
+              <a
+                className="ak-cta"
+                href={
+                  user.vendorStatus === "suspended" ? "/account" : "/dashboard"
+                }
+              >
+                {user.vendorStatus === "suspended"
+                  ? "View account"
+                  : user.canSell
+                    ? "Vendor dashboard"
+                    : "Start selling"}{" "}
+                <ArrowRight size={18} />
               </a>
-              <a href="/login?next=/dashboard">Sign in</a>
-            </>
-          )}
-        </div>
+            ) : (
+              <>
+                <a className="ak-cta" href="/signup?next=/dashboard">
+                  Create account
+                </a>
+                <a href="/login?next=/dashboard">Sign in</a>
+              </>
+            )}
+          </div>
+        </PageIntro>
         <div className="ak-offers">
           <section className="ak-standard">
             <span className="ak-kicker">Standard</span>
