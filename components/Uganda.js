@@ -1,3 +1,4 @@
+import { EmptyCollection } from "./PageIntro";
 import { productFile } from "../lib/product-file.mjs";
 import { storeKey } from "../lib/categories";
 import { useState, useEffect, useRef } from "react";
@@ -836,13 +837,7 @@ export default function Uganda(props) {
           {rows.length ? (
             rows.map((o) => <Purchase key={o.id} order={o} />)
           ) : (
-            <div className="ug-card ug-stack">
-              <BookOpen />
-              <h2>Your vault is empty</h2>
-              <a href="/discover" className="ug-link">
-                Explore the marketplace <ArrowRight size={17} />
-              </a>
-            </div>
+            <EmptyCollection title="Your vault is empty" art="wallet" />
           )}
         </>
       ) : !wallet ? (

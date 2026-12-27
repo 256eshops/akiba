@@ -4,7 +4,6 @@
   overflow-wrap: anywhere;
 }
 .ev-nav,
-.ev-callout,
 .ev-top,
 .ev-filters,
 .ev-search,
@@ -36,54 +35,6 @@
 .ev-nav a:last-child {
   margin-left: auto;
   color: var(--green);
-}
-.ev-callout {
-  border-radius: 15px;
-  background: #123e31;
-  color: white;
-  margin-top: 24px;
-  padding: 16px 22px;
-  gap: 17px;
-}
-.ev-callout svg:first-child {
-  color: #ffae58;
-  transform: rotate(-13deg);
-}
-.ev-callout svg:last-child {
-  margin-left: auto;
-}
-.ev-callout strong,
-.ev-callout small {
-  display: block;
-}
-.ev-callout small {
-  color: #f5efe5;
-}
-.ev-hero {
-  position: relative;
-  isolation: isolate;
-  background: #103f30;
-  overflow: hidden;
-  border-radius: 25px;
-  color: #fff9ee;
-  padding: clamp(24px, 4vw, 52px);
-}
-.ev-hero > div {
-  width: 56%;
-}
-.ev-hero img {
-  width: 43%;
-  height: 88%;
-  object-fit: contain;
-  position: absolute;
-  right: 1%;
-  top: 6%;
-  z-index: -1;
-}
-.ev-hero p {
-  margin: 10px 0 26px;
-  color: #e2ece7;
-  font-size: 17px;
 }
 .ev-search {
   border: 1px solid var(--line);
@@ -382,24 +333,6 @@
   .ev-columns {
     grid-template-columns: 1fr;
   }
-  .ev-hero > div {
-    width: 100%;
-  }
-  .ev-hero img {
-    width: 30%;
-    right: 2%;
-    height: auto;
-    top: 18px;
-  }
-  .ev-hero p {
-    font-size: 15px;
-    width: 70%;
-    margin-bottom: 18px;
-  }
-  .ev-hero h1 {
-    font-size: 30px;
-    max-width: 72%;
-  }
   .ev-nav {
     font-size: 14px;
     justify-content: space-between;
@@ -417,29 +350,8 @@
   .ev {
     padding-top: 5px;
   }
-  .ev-hero {
-    padding: 22px 15px 15px;
-    border-radius: 18px;
-  }
-  .ev-hero img {
-    width: 38%;
-    top: 24px;
-    right: 0;
-  }
-  .ev-hero p {
-    width: 66%;
-    font-size: 14px;
-    line-height: 1.35;
-  }
-  .ev-hero h1 {
-    font-size: 27px;
-  }
   .ev-nav {
     font-size: 13px;
-  }
-  .ev-hero .ev-search {
-    padding-left: 11px;
-    gap: 6px;
   }
   .ev-search button {
     padding: 9px 12px;
@@ -469,10 +381,6 @@
   }
   .ev-top {
     margin: 24px 0 16px;
-  }
-  .ev-callout {
-    padding: 12px 15px;
-    gap: 12px;
   }
   .ev-pass code {
     font-size: 12px;

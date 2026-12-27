@@ -1,3 +1,4 @@
+import { Print } from "./PageIntro";
 import {
   ArrowRight,
   BookOpen,
@@ -66,10 +67,13 @@ export function SellerHome({ user, drafts }) {
       <section className="ug-card ug-stack">
         <h2>Recent drafts</h2>
         {!drafts.products.length && !drafts.events.length && (
-          <p>
-            Choose New product or New event above. Your saved drafts will appear
-            here.
-          </p>
+          <div className="ak-draft-empty">
+            <Print art="journal" />
+            <p>
+              Start a product or event above. Your private drafts will appear
+              here.
+            </p>
+          </div>
         )}
         {["products", "events"].map((kind) =>
           drafts[kind].map((item) => (

@@ -1,3 +1,4 @@
+import { Print } from "../components/PageIntro";
 import Workspace from "../components/Workspace";
 import { useState } from "react";
 import { ArrowRight, Search, Wallet } from "lucide-react";
@@ -286,16 +287,19 @@ export default function Earn(props) {
       )}
       {view === "browse" && (
         <section className="ug-card ug-stack ak-earn-intro">
-          <h2>Earn 10% on eligible sales</h2>
-          <p>
-            Pick a product, then share your personal link on WhatsApp or copy
-            it. AKIBA sends your commission directly to your linked Mobile Money
-            wallet after each confirmed payment.
-          </p>
-          <small>
-            Free to join. Your own products and purchases don’t qualify.
-            Instalments earn commission as buyers pay.
-          </small>
+          <div>
+            <Print art="wallet" />
+            <h2>Earn 10% on eligible sales</h2>
+            <p>
+              Pick a product, then share your personal link on WhatsApp or copy
+              it. AKIBA sends your commission directly to your linked Mobile
+              Money wallet after each confirmed payment.
+            </p>
+            <small>
+              Free to join. Your own products and purchases don’t qualify.
+              Instalments earn commission as buyers pay.
+            </small>
+          </div>
         </section>
       )}
       <Mode mode={mode} />
