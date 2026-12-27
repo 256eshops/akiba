@@ -143,18 +143,34 @@
   color: var(--green);
 }
 .ev-image {
-  aspect-ratio: 2/1;
-  background: #123e31;
+  background: #f2f1ea;
+  border-radius: 16px;
   overflow: hidden;
 }
 .ev-image img {
-  object-fit: cover;
-  width: 100%;
-  height: 100%;
   display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(58svh, 640px);
+  object-fit: contain;
+}
+/* Keep browse cards aligned while full event pages follow the poster shape. */
+.ev-card .ev-image,
+.ev-image.no-cover {
+  aspect-ratio: 16 / 9;
+}
+.ev-card .ev-image {
+  border-radius: 0;
+}
+.ev-card .ev-image img,
+.ev-image.no-cover img {
+  height: 100%;
+  max-height: none;
+}
+.ev-image.no-cover {
+  background: #123e31;
 }
 .ev-image.no-cover img {
-  object-fit: contain;
   padding: 3%;
 }
 .ev-empty {

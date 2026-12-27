@@ -67,6 +67,34 @@ export async function eventTests(
   const pay = (id, approve = true, cookie = buyer) =>
     call("simulate?id=" + id, { approve }, cookie);
   await t.test(
+    "Event covers keep the whole frame and never upscale small images",
+    async () => {
+      for (const [width, height, expected] of [
+        [900, 1500, [720, 1200]],
+        [1800, 600, [1200, 400]],
+        [320, 320, [320, 320]],
+      ]) {
+        const image = await sharp({
+          create: { width, height, channels: 3, background: "orange" },
+        })
+          .jpeg()
+          .toBuffer();
+        await call("save", {
+          ...info,
+          id,
+          publish: false,
+          flyer: image.toString("base64"),
+        });
+        const { event } = await getProps(path + "/edit", owner);
+        const response = await visit(event.cover, owner);
+        const stored = await sharp(
+          Buffer.from(await response.arrayBuffer()),
+        ).metadata();
+        assert.deepEqual([stored.width, stored.height], expected);
+      }
+    },
+  );
+  await t.test(
     "Draft visibility, edits, sales controls and organizer isolation",
     async () => {
       assert.equal((await visit("/events/new")).status, 307);
