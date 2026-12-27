@@ -1,5 +1,11 @@
 import { Print } from "../components/PageIntro";
-import { ArrowRight, Bookmark, Store, Compass } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  Store,
+  Compass,
+  GraduationCap,
+} from "lucide-react";
 import Head from "next/head";
 import { useState } from "react";
 import Workspace from "../components/Workspace";
@@ -208,6 +214,13 @@ function CustomerHome({ user, name, recent }) {
             ))}
           </div>
         </section>
+        <nav className="sc-entry" aria-label="Scholar courses">
+          <a href="/scholar/learning">
+            <GraduationCap size={20} />
+            My learning <ArrowRight size={16} />
+          </a>
+          <a href="/scholar">Browse courses</a>
+        </nav>
         <section className="ak-recent">
           <h2>Recent purchases</h2>
           {recent.length ? (

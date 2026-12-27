@@ -5,6 +5,7 @@ import {
   vendor,
 } from "./tests/registration.mjs";
 import { productFile } from "./lib/product-file.mjs";
+import { scholarTests } from "./tests/scholar.mjs";
 import { eventTests, gatewayEventTests } from "./tests/events.mjs";
 import Stripe from "stripe";
 import { get as httpGet } from "node:http";
@@ -2128,6 +2129,16 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       }
     },
   );
+  await scholarTests(t, {
+    db,
+    base,
+    getProps,
+    owner,
+    buyer,
+    signIn,
+    account,
+    product: id,
+  });
   await eventTests(t, {
     db,
     base,

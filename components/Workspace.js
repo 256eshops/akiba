@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ChevronDown,
   ArrowUpRight,
+  GraduationCap,
   LayoutDashboard,
   Package,
   CalendarDays,
@@ -30,6 +31,7 @@ import { roleNames } from "../lib/permissions";
 
 const customer = (user) => [
   ["account", "Overview", "/account", LayoutDashboard],
+  ["courses", "My learning", "/scholar/learning", GraduationCap],
   ["vault", "Mobile Money orders", "/vault", ShoppingBag],
   ["library", "USD & free orders", "/library", BookOpen],
   ["tickets", "My tickets", "/events/tickets", Ticket],
@@ -121,6 +123,7 @@ function vendor(user) {
   return [
     ["dashboard", "Overview", "/dashboard", LayoutDashboard],
     ["products", "My products", "/products", Package],
+    ["courses", "Course studio", "/scholar/studio", GraduationCap],
     ["events", "My events", "/events/manage", CalendarDays],
     ...(user.canSell
       ? business

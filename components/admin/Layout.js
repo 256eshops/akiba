@@ -2,6 +2,7 @@
 import Head from "next/head";
 import Workspace from "../Workspace";
 import {
+  GraduationCap,
   LayoutDashboard,
   Users,
   UserCheck,
@@ -26,6 +27,7 @@ export const icons = {
   vendors: UserCheck,
   products: Package,
   events: Ticket,
+  courses: GraduationCap,
   support: MessagesSquare,
   categories: Tags,
   packages: Megaphone,
