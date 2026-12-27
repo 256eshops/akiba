@@ -1,4 +1,3 @@
-import { can } from "../lib/permissions";
 import { productFile } from "../lib/product-file.mjs";
 import { storeKey } from "../lib/categories";
 import { useState, useEffect, useRef } from "react";
@@ -266,7 +265,7 @@ function Listings({ wallet, products, origin, mode }) {
     </>
   );
 }
-function Earnings({ mode, wallet, transfers, products, origin }) {
+function Earnings({ mode, wallet, transfers, products, origin, user }) {
   const sum = (states) =>
     ugx(
       transfers
@@ -300,23 +299,7 @@ function Earnings({ mode, wallet, transfers, products, origin }) {
           </div>
         </div>
       </section>
-      <div className="ug-row">
-        <a href="/create" className="ak-cta">
-          Publish a product <ArrowRight size={16} />
-        </a>
-        <a href="/dashboard" className="ug-link">
-          Vendor dashboard
-        </a>
-      </div>
-      <div className="ug-row">
-        <a href="/earn?view=vendor" className="ug-link">
-          Vendor performance →
-        </a>
-        <a href="/earn?view=affiliate" className="ug-link">
-          Referral earnings →
-        </a>
-      </div>
-      <Listings {...{ wallet, products, origin, mode }} />
+      {user.canSell && <Listings {...{ wallet, products, origin, mode }} />}
       <h2>Transfers</h2>
       <p>
         <a href="/earn" className="ug-link">
@@ -834,30 +817,10 @@ export default function Uganda(props) {
   if (view === "review") return <Review {...props} />;
   return (
     <section className="ug-page ug-stack">
-      <div className="ug-row">
-        <h1>{view === "vault" ? "My vault" : "My wallet"}</h1>
-        {view === "vault" ? (
-          <a href="/library" className="ug-link">
-            USD orders & library
-          </a>
-        ) : (
-          <a className="ug-link" href="/payouts">
-            Stripe payouts
-          </a>
-        )}
-      </div>
-      {view === "vault" ? (
-        <a className="ug-link" href="/events/tickets">
-          My event tickets →
-        </a>
-      ) : (
-        <a className="ug-link" href="/events/manage">
-          Manage events →
-        </a>
-      )}
-      {props.reviewer && (
-        <a href="/review" className="ug-link">
-          Review wallets and disputes
+      <h1>{view === "vault" ? "My vault" : "Mobile Money wallet"}</h1>
+      {!user && view === "vault" && (
+        <a href="/library" className="ug-link">
+          USD & free orders
         </a>
       )}
       {view === "vault" ? (
@@ -955,20 +918,9 @@ function Decide({ subject, actions }) {
     </>
   );
 }
-function Review({ cases, wallets, refunds, user }) {
+function Review({ cases, wallets, refunds }) {
   return (
     <section className="ug-page ug-stack">
-      {can(user, "catalog") && (
-        <>
-          {" "}
-          <a className="ug-link" href="/admin/categories">
-            Manage categories →
-          </a>
-          <a className="ug-link" href="/admin/packages">
-            Manage packages →
-          </a>
-        </>
-      )}
       <h2>Failed ticket refunds</h2>
       {!refunds.length && <p>No refunds need review.</p>}
       {refunds.map((r) => (

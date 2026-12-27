@@ -1,11 +1,17 @@
-import { ArrowRight, ShoppingBag, Store } from "lucide-react";
+import {
+  ArrowRight,
+  ShoppingBag,
+  Ticket,
+  BookOpen,
+  Bookmark,
+  Store,
+  Compass,
+} from "lucide-react";
 import Head from "next/head";
 import { useState } from "react";
-import { Header, Footer } from "../components/Marketplace";
+import Workspace from "../components/Workspace";
 import VendorForm from "../components/VendorForm";
 import { member, query } from "../lib/db";
-import StaffLinks from "../components/StaffLinks";
-import { roleNames } from "../lib/permissions";
 import { masked } from "../lib/uganda";
 
 export async function getServerSideProps({ req, res, query: q }) {
@@ -21,12 +27,23 @@ export async function getServerSideProps({ req, res, query: q }) {
         permanent: false,
       },
     };
-  const [application] = await query(
-    "SELECT state,note,submitted,wallet_phone FROM ak_vendor_applications WHERE member=$1 ORDER BY submitted DESC LIMIT 1",
-    user.id,
-  );
   const [customer] = await query(
     "SELECT full_name FROM ak_customers WHERE member=$1",
+    user.id,
+  );
+  if (!apply) {
+    const recent = await query(
+      `SELECT * FROM (
+      SELECT p.title, r.created, 'library' AS source, r.id FROM receipts r JOIN products p ON p.id=r.product WHERE r.buyer=$1 AND r.state='paid' AND r.archived=0
+      UNION ALL SELECT e.title,b.created,'ticket',b.id FROM ak_bookings b JOIN ak_events e ON b.event_id=e.id WHERE b.buyer=$1 AND b.state='confirmed'
+      UNION ALL SELECT p.title,o.created,'vault',o.id FROM ak_orders o JOIN products p ON p.id=o.product WHERE o.buyer=$1 AND o.stage<>'event' AND o.status='paid'
+      ) recent ORDER BY created DESC LIMIT 4`,
+      user.id,
+    );
+    return { props: { user, name: customer?.full_name || "", recent } };
+  }
+  const [application] = await query(
+    "SELECT state,note,submitted,wallet_phone FROM ak_vendor_applications WHERE member=$1 ORDER BY submitted DESC LIMIT 1",
     user.id,
   );
   const [wallet] = await query(
@@ -161,141 +178,162 @@ function Application({ name, phone }) {
     </VendorForm>
   );
 }
-export default function Account({ user, application, apply, name, phone }) {
-  const state = application?.state;
+function CustomerHome({ user, name, recent }) {
   return (
-    <div className="akiba">
+    <Workspace area="Customer" user={user} active="account">
       <Head>
-        <title>My account | AKIBA</title>
+        <title>Customer dashboard | AKIBA</title>
       </Head>
-      <Header user={user} />
-      <main className="ak-wrap ug-page ug-stack ak-support">
-        <span className="ak-kicker">My AKIBA account</span>
-        <h1>{name || "My account"}</h1>
-        <p>Verified email · {user.email}</p>
-        {apply && !user.canSell && (!state || state === "rejected") ? (
-          <section className="ug-card ug-stack">
-            <a href="/dashboard" className="ug-link">
-              ← Vendor dashboard
-            </a>
-            {application?.note && <p className="ug-note">{application.note}</p>}
-            <Application name={name} phone={phone} />
-          </section>
-        ) : (
-          <>
-            <nav className="ak-modes" aria-label="Buy and sell">
-              <a href="/discover">
-                <ShoppingBag size={23} />
+      <main className="ak-customer">
+        <div className="ak-customer-intro">
+          <div>
+            <span className="ak-kicker">Customer dashboard</span>
+            <h1>{name || "My account"}</h1>
+            <p>{user.email}</p>
+          </div>
+          <a className="ak-cta" href="/discover">
+            <Compass size={18} />
+            Explore products
+          </a>
+        </div>
+        <section>
+          <h2>My purchases</h2>
+          <div className="ak-customer-cards">
+            {[
+              [ShoppingBag, "Mobile Money orders", "Open vault", "/vault"],
+              [BookOpen, "USD & free orders", "Open library", "/library"],
+              [Ticket, "Event tickets", "View tickets", "/events/tickets"],
+            ].map(([Icon, label, text, url]) => (
+              <a href={url} key={url}>
+                <Icon size={23} />
+                <strong>{label}</strong>
                 <span>
-                  Shop<small>Browse products</small>
+                  {text}
+                  <ArrowRight size={16} />
                 </span>
-                <ArrowRight size={18} />
               </a>
-              {state !== "suspended" && (
-                <a href="/dashboard">
-                  <Store size={23} />
+            ))}
+          </div>
+        </section>
+        <section className="ak-recent">
+          <h2>Recent purchases</h2>
+          {recent.length ? (
+            recent.map(({ title, source, id }) => {
+              const [label, url] =
+                source === "ticket"
+                  ? ["Ticket", "/events/tickets/" + id]
+                  : source === "vault"
+                    ? ["Mobile Money", "/vault"]
+                    : ["Library", "/library/purchase/" + id];
+              return (
+                <a key={source + id} href={url}>
                   <span>
-                    {user.canSell ? "Vendor dashboard" : "Start selling"}
-                    <small>Products and events</small>
+                    <small>{label}</small>
+                    {title}
                   </span>
                   <ArrowRight size={18} />
                 </a>
-              )}
-            </nav>
-            {user.staff && (
-              <section className="ug-card ug-stack">
-                <span className="ak-kicker">Staff tools</span>
-                <h2>{roleNames(user.staff)}</h2>
-                <div className="ug-row">
-                  <StaffLinks user={user} />
-                </div>
-              </section>
-            )}
-            <section className="ug-card ug-stack">
-              <h2>My purchases</h2>
-              <div className="ug-row">
-                <a className="ug-link" href="/vault">
-                  My vault
-                </a>
-                <a className="ug-link" href="/library">
-                  USD orders
-                </a>
-                <a className="ug-link" href="/events/tickets">
-                  My tickets
-                </a>
-                <a className="ug-link" href="/support">
-                  Get support
-                </a>
-              </div>
-            </section>
-            <section className="ug-card ug-stack">
-              <span className="ak-kicker">
-                Seller verification{state ? " · " + state : ""}
-              </span>
-              {state && state !== "approved" && application.note && (
-                <p className="ug-note">{application.note}</p>
-              )}
-              {user.canSell && !user.vendorApproved ? (
-                <>
-                  <h2>Seller verification is optional</h2>
-                  <p>
-                    You can publish products and events now. Connect a payout
-                    account to receive payments.
-                  </p>
-                  <div className="ug-row">
-                    <a href="/wallet">Mobile Money wallet</a>
-                    <a href="/payouts">Stripe payouts</a>
-                  </div>
-                </>
-              ) : user.vendorApproved ? (
-                <>
-                  <h2>Approved vendor</h2>
-
-                  <p>
-                    {application.wallet_phone
-                      ? "Reviewed Mobile Money number · " +
-                        masked(application.wallet_phone)
-                      : "No Mobile Money number reviewed."}{" "}
-                    {phone && phone === application.wallet_phone
-                      ? "Wallet linked."
-                      : "To receive UGX payments, link the reviewed number. Contact support for a change."}
-                  </p>
-                  <div className="ug-row">
-                    <a href="/wallet">Mobile Money wallet</a>
-                    <a href="/payouts">Stripe payouts</a>
-                  </div>
-                </>
-              ) : state === "pending" ? (
-                <p>
-                  Application received. A reviewer must check your identity and
-                  payout details before you can publish. Check here for the
-                  decision.
-                </p>
-              ) : state === "suspended" ? (
-                <p>
-                  Publishing and vendor payouts are paused.{" "}
-                  <a href="/support">Contact support to appeal</a>.
-                </p>
-              ) : (
-                <>
-                  <h2>Ready to publish?</h2>
-                  <p>
-                    Use your dashboard to save drafts. Verify your identity and
-                    payout details once to publish products and events.
-                  </p>
-                  <a className="ug-link" href="/account?apply=1">
-                    {state === "rejected"
-                      ? "Submit corrected details"
-                      : "Verify seller details"}{" "}
-                    →
-                  </a>
-                </>
-              )}
-            </section>
-          </>
-        )}
+              );
+            })
+          ) : (
+            <p>Your latest purchases and confirmed tickets will appear here.</p>
+          )}
+        </section>
+        <div className="ak-customer-links">
+          <a href="/saved">
+            <Bookmark size={18} />
+            Saved products
+            <ArrowRight size={16} />
+          </a>
+          {user.vendorStatus === "suspended" ? (
+            <a href="/account?apply=1">
+              Seller access suspended · View details
+            </a>
+          ) : (
+            <a href="/dashboard">
+              <Store size={18} />
+              {user.canSell ? "Vendor dashboard" : "Start selling"}
+              <ArrowRight size={16} />
+            </a>
+          )}
+        </div>
       </main>
-      <Footer />
-    </div>
+    </Workspace>
+  );
+}
+export default function Account({
+  user,
+  application,
+  apply,
+  name,
+  phone,
+  recent,
+}) {
+  if (!apply) return <CustomerHome {...{ user, name, recent }} />;
+  const state = application?.state;
+  const suspended = state === "suspended";
+  return (
+    <Workspace
+      area={suspended ? "Customer" : "Vendor"}
+      user={user}
+      active={suspended ? "account" : "verification"}
+    >
+      <Head>
+        <title>Seller verification | AKIBA</title>
+      </Head>
+      <main className="ak-wrap ug-page ug-stack ak-support">
+        <h1>Seller verification</h1>
+        <section className="ug-card ug-stack">
+          {state && <span className="ak-kicker">{state}</span>}
+          {state && state !== "approved" && application.note && (
+            <p className="ug-note">{application.note}</p>
+          )}
+          {user.canSell && !user.vendorApproved ? (
+            <>
+              <h2>Seller verification is optional</h2>
+              <p>
+                You can publish products and events now. Connect a payout
+                account to receive payments.
+              </p>
+              <div className="ug-row">
+                <a href="/wallet">Mobile Money wallet</a>
+                <a href="/payouts">Stripe payouts</a>
+              </div>
+            </>
+          ) : user.vendorApproved ? (
+            <>
+              <h2>Approved vendor</h2>
+
+              <p>
+                {application.wallet_phone
+                  ? "Reviewed Mobile Money number · " +
+                    masked(application.wallet_phone)
+                  : "No Mobile Money number reviewed."}{" "}
+                {phone && phone === application.wallet_phone
+                  ? "Wallet linked."
+                  : "To receive UGX payments, link the reviewed number. Contact support for a change."}
+              </p>
+              <div className="ug-row">
+                <a href="/wallet">Mobile Money wallet</a>
+                <a href="/payouts">Stripe payouts</a>
+              </div>
+            </>
+          ) : state === "pending" ? (
+            <p>
+              Application received. A reviewer must check your identity and
+              payout details before you can publish. Check here for the
+              decision.
+            </p>
+          ) : state === "suspended" ? (
+            <p>
+              Publishing and vendor payouts are paused.{" "}
+              <a href="/support">Contact support to appeal</a>.
+            </p>
+          ) : (
+            <Application name={name} phone={phone} />
+          )}
+        </section>
+      </main>
+    </Workspace>
   );
 }

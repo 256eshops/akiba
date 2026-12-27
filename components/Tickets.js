@@ -86,15 +86,7 @@ export function EventList(props) {
           {search || filter !== "all" ? (
             <a href="/events">Clear filters</a>
           ) : (
-            <>
-              <p>
-                Have a date and venue in mind? Publish your event and share a
-                booking link.
-              </p>
-              <a className="ak-cta" href="/events/new">
-                Create an event <ArrowRight size={17} />
-              </a>
-            </>
+            <p>Check back soon for new events.</p>
           )}
         </div>
       )}

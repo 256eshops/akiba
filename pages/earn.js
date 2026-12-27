@@ -1,5 +1,6 @@
+import Workspace from "../components/Workspace";
 import { useState } from "react";
-import { ArrowRight, Search, Store, Wallet } from "lucide-react";
+import { ArrowRight, Search, Wallet } from "lucide-react";
 import { Header, Footer } from "../components/Marketplace";
 import { Connect, Mode, Share } from "../components/Uganda";
 import ShareHead from "../components/ShareHead";
@@ -256,22 +257,22 @@ export default function Earn(props) {
   const next = encodeURIComponent(
     view === "browse" ? "/earn" : "/earn?view=" + view,
   );
-  return (
-    <div className="akiba">
-      <ShareHead
-        path="/earn"
-        title="Earn with AKIBA"
-        origin={origin}
-        description="Find products to recommend and earn 10% on eligible Mobile Money sales."
-      />
-      <Header user={user} view="earn" />
-      <main className="ak-wrap ak-selling ug-stack ak-earn">
-        <h1>Earn with AKIBA</h1>
+  const head = (
+    <ShareHead
+      path="/earn"
+      title="Earn with AKIBA"
+      origin={origin}
+      description="Find products to recommend and earn 10% on eligible Mobile Money sales."
+    />
+  );
+  const content = (
+    <main className="ak-wrap ak-selling ug-stack ak-earn">
+      <h1>{view === "vendor" ? "UGX earnings" : "Earn with AKIBA"}</h1>
+      {view !== "vendor" && (
         <nav className="ak-earn-tabs" aria-label="Affiliate network">
           {[
             ["browse", "Find products"],
             ["affiliate", "My referrals"],
-            ["vendor", "My sales"],
           ].map(([key, text]) => (
             <a
               key={key}
@@ -282,50 +283,65 @@ export default function Earn(props) {
             </a>
           ))}
         </nav>
-        {view === "browse" && (
-          <section className="ug-card ug-stack ak-earn-intro">
-            <h2>Earn 10% on eligible sales</h2>
-            <p>
-              Pick a product, then share your personal link on WhatsApp or copy
-              it. AKIBA sends your commission directly to your linked Mobile
-              Money wallet after each confirmed payment.
-            </p>
-            <small>
-              Free to join. Your own products and purchases don’t qualify.
-              Instalments earn commission as buyers pay.
-            </small>
-          </section>
-        )}
-        <Mode mode={mode} />
-        {!payouts && (
-          <p role="status">
-            Live payouts are paused. Commissions stay in the queue until
-            transfers resume.
+      )}
+      {view === "browse" && (
+        <section className="ug-card ug-stack ak-earn-intro">
+          <h2>Earn 10% on eligible sales</h2>
+          <p>
+            Pick a product, then share your personal link on WhatsApp or copy
+            it. AKIBA sends your commission directly to your linked Mobile Money
+            wallet after each confirmed payment.
           </p>
-        )}
-        {!user ? (
-          <div className="ug-row">
-            <a className="ak-cta" href={"/signup?next=" + next}>
-              Join free <ArrowRight size={16} />
-            </a>
-            <a className="ug-link" href={"/login?next=" + next}>
-              Log in
-            </a>
-          </div>
-        ) : wallet?.suspended ? (
-          <p>Wallet suspended. Sharing and payouts are paused.</p>
-        ) : (
-          !wallet && mode !== "disabled" && <Connect mode={mode} affiliate />
-        )}
-        {view === "browse" ? (
-          <Catalog {...props} />
-        ) : (
-          stats && <Report stats={stats} vendor={view === "vendor"} />
-        )}
-        <a className="ug-link" href="/sell">
-          <Store size={18} /> Sell your own products
-        </a>
-      </main>
+          <small>
+            Free to join. Your own products and purchases don’t qualify.
+            Instalments earn commission as buyers pay.
+          </small>
+        </section>
+      )}
+      <Mode mode={mode} />
+      {!payouts && (
+        <p role="status">
+          Live payouts are paused. Commissions stay in the queue until transfers
+          resume.
+        </p>
+      )}
+      {!user ? (
+        <div className="ug-row">
+          <a className="ak-cta" href={"/signup?next=" + next}>
+            Join free <ArrowRight size={16} />
+          </a>
+          <a className="ug-link" href={"/login?next=" + next}>
+            Log in
+          </a>
+        </div>
+      ) : wallet?.suspended ? (
+        <p>Wallet suspended. Sharing and payouts are paused.</p>
+      ) : (
+        !wallet && mode !== "disabled" && <Connect mode={mode} affiliate />
+      )}
+      {view === "browse" ? (
+        <Catalog {...props} />
+      ) : (
+        stats && <Report stats={stats} vendor={view === "vendor"} />
+      )}
+    </main>
+  );
+  if (user)
+    return (
+      <Workspace
+        area={view === "vendor" ? "Vendor" : "Customer"}
+        active={view === "vendor" ? "earnings" : "affiliate"}
+        user={user}
+      >
+        {head}
+        {content}
+      </Workspace>
+    );
+  return (
+    <div className="akiba">
+      {head}
+      <Header user={user} view="earn" />
+      {content}
       <Footer />
     </div>
   );

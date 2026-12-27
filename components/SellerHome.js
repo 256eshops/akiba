@@ -27,7 +27,7 @@ export function VerificationNotice({ user }) {
             ? "Keep working on your drafts while we review your details."
             : "Save private drafts now. AKIBA checks your identity and payout details before you can publish."}
         </p>
-        <a href={pending ? "/account" : "/account?apply=1"}>
+        <a href={"/account?apply=1"}>
           {pending
             ? "Check status"
             : rejected
@@ -42,9 +42,6 @@ export function VerificationNotice({ user }) {
 export function SellerHome({ user, drafts }) {
   return (
     <main className="ak-wrap ug-page ug-stack ak-seller-home">
-      <a href="/account" className="ug-link">
-        ← My account and purchases
-      </a>
       <div>
         <span className="ak-kicker">Selling on AKIBA</span>
         <h1>Vendor dashboard</h1>
@@ -91,17 +88,6 @@ export function SellerHome({ user, drafts }) {
             </a>
           )),
         )}
-        <div className="ug-row">
-          <a className="ug-link" href="/products">
-            My products
-          </a>
-          <a className="ug-link" href="/events/manage">
-            My events
-          </a>
-          <a className="ug-link" href="/support">
-            Get support
-          </a>
-        </div>
       </section>
     </main>
   );

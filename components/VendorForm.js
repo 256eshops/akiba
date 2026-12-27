@@ -17,7 +17,7 @@ export default function VendorForm({ children, id }) {
       const result = await response.json();
       if (!response.ok) throw Error(result.error || "Could not save changes.");
       if (id) location.reload();
-      else location.assign("/account");
+      else location.assign("/account?apply=1");
     });
   }
   return (

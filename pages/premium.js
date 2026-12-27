@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
-import { Header, Footer } from "../components/Marketplace";
+import Workspace from "../components/Workspace";
 import { Phone, Mode, useAction } from "../components/Uganda";
 import ShareHead from "../components/ShareHead";
 import { member, query } from "../lib/db";
@@ -232,9 +232,9 @@ export default function Premium({
     });
   }
   return (
-    <div className="akiba">
+    <Workspace area="Vendor" active="premium" user={user}>
       <ShareHead path="/premium" title="Promote a product | AKIBA" />
-      <Header user={user} view="premium" />
+
       <main className="ak-wrap ak-selling ak-premium">
         <a href="/products" className="ug-link">
           <ArrowLeft size={16} /> My products
@@ -390,7 +390,6 @@ export default function Premium({
           </div>
         )}
       </main>
-      <Footer />
-    </div>
+    </Workspace>
   );
 }
