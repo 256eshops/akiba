@@ -11,10 +11,17 @@ content from Tusoma.
 
 ## Teach a course
 
-1. Choose **Explore → Scholar → Create course**, or open **Vendor → Course studio**
-   at `/scholar/studio`. Start with a title and public instructor name.
-2. In **Details**, describe the course, subject, language, level, outcomes and
-   prerequisites. Optionally add a cover.
+1. Open **Vendor → My products → New product**. Set **Product type** to
+   **LMS course** and select a Scholar subcategory such as **Revision Courses**.
+   If you have already picked a Scholar category, you can also tap
+   **Create LMS course** below it. Enter a title and instructor name.
+   Choose **Continue to course builder** to save a private draft.
+   You can also start from **Explore → Scholar → Create course** or
+   **Vendor → Course studio**. Find recent drafts in **My products** and
+   all your courses in **Course studio**.
+2. In **Details**, review the category, description, subject, language, level,
+   outcomes and prerequisites. Optionally add a cover. Published courses appear
+   in the selected category and its parent categories.
 3. In **Curriculum**, group activities into sections. Use the arrows to reorder
    sections, activities and quiz questions. A lesson can include text, an
    HTTPS link, an uploaded video and up to eight downloadable resources.
