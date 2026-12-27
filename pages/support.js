@@ -1,5 +1,5 @@
 import Admin from "../components/admin/Layout";
-import { Header, Footer } from "../components/Marketplace";
+import Workspace from "../components/Workspace";
 import { useAction } from "../components/Uganda";
 import { member } from "../lib/db";
 import { can } from "../lib/permissions";
@@ -22,7 +22,9 @@ export async function getServerSideProps({ req, res, query }) {
           ? "/login?next=" + encodeURIComponent("/support?report=" + report)
           : query.queue === "1"
             ? "/login?next=%2Fsupport%3Fqueue%3D1"
-            : "/login?next=/support",
+            : query.view === "vendor"
+              ? "/login?next=%2Fsupport%3Fview%3Dvendor"
+              : "/login?next=/support",
         permanent: false,
       },
     };
@@ -32,7 +34,9 @@ export async function getServerSideProps({ req, res, query }) {
   return {
     props: {
       user,
-      reviewer,
+      vendor:
+        user.roles.includes("vendor") &&
+        (query.view === "vendor" || query.topic === "Premium"),
       queue,
       report,
       premium: query.topic === "Premium",
@@ -42,7 +46,7 @@ export async function getServerSideProps({ req, res, query }) {
   };
 }
 
-function RequestForm({ id, premium, report }) {
+function RequestForm({ id, premium, report, vendor }) {
   const { busy, error, run } = useAction();
   function submit(e) {
     e.preventDefault();
@@ -61,7 +65,15 @@ function RequestForm({ id, premium, report }) {
       const data = await r.json();
       if (!r.ok) throw Error(data.error || "Could not save the request.");
       if (id) location.reload();
-      else location.assign("/support?sent=" + data.id + "#request-" + data.id);
+      else
+        location.assign(
+          "/support?" +
+            (vendor ? "view=vendor&" : "") +
+            "sent=" +
+            data.id +
+            "#request-" +
+            data.id,
+        );
     });
   }
   return (
@@ -146,7 +158,7 @@ function RequestForm({ id, premium, report }) {
 export default function Support({
   report,
   user,
-  reviewer,
+  vendor,
   queue,
   rows,
   premium,
@@ -154,25 +166,13 @@ export default function Support({
 }) {
   const content = (
     <div className="ug-stack ak-support">
-      <div className="ug-row">
-        <a className="ug-link" href="/account">
-          ← My account
-        </a>
-        {reviewer && (
-          <a className="ug-link" href={queue ? "/support" : "/support?queue=1"}>
-            {queue ? "My requests" : "Support inbox"}
-          </a>
-        )}
-      </div>
-      {!queue && (
-        <h1>{user.canSell ? "Vendor support" : "Customer support"}</h1>
-      )}
+      {!queue && <h1>{vendor ? "Vendor support" : "Customer support"}</h1>}
       {!queue && (
         <>
           <p>
             Signed in as {user.email}. Check this page for replies from AKIBA.
           </p>
-          <RequestForm premium={premium} report={report} />
+          <RequestForm vendor={vendor} premium={premium} report={report} />
           <h2>My requests</h2>
         </>
       )}
@@ -247,13 +247,16 @@ export default function Support({
       </Admin>
     );
   return (
-    <div className="akiba">
+    <Workspace
+      area={vendor ? "Vendor" : "Customer"}
+      user={user}
+      active="support"
+    >
       <Head>
         <title>Support | AKIBA</title>
       </Head>
-      <Header user={user} view="support" />
+
       <main className="ak-wrap ug-page ak-support">{content}</main>
-      <Footer />
-    </div>
+    </Workspace>
   );
 }

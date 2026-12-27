@@ -22,9 +22,19 @@ Turning the requirement back on gates new publishing, paid checkout and queued s
 
 Apply the [support migration](supabase/migrations/20261226103547_vendor_support.sql), [vendor access migration](supabase/migrations/20261226142157_vendor_access.sql) and [staff roles migration](supabase/migrations/20261226153145_staff_roles.sql) in order before deploying. Keep these tables private.
 
+## Dashboard navigation
+
+Select the account icon to switch dashboards, review account security or sign out. The check mark shows the current dashboard. On small screens, open the menu at the top left for the same links as the desktop sidebar.
+
+| Dashboard | What belongs here |
+| --- | --- |
+| [Customer](/account) | Orders, tickets, saved products, personal referrals, security, sessions and support |
+| [Vendor](/dashboard) | Products, events, seller verification and support. Sellers who can publish also see sales, payouts, analytics, customers, team, marketing and store settings. |
+| [Admin](/admin) | Staff tools allowed by the signed-in user's permissions. Catalogue groups listings, categories and packages. Finance groups purchases, payouts, reports and payment reviews. |
+
 ## Admin dashboard
 
-Open **My account → Admin dashboard** or [/admin](/admin). The [admin guide](ADMIN.md) explains how to trace a complaint, block or release a listing, search for an order and review sales and payouts.
+Open **Account menu → Admin dashboard** or [/admin](/admin). The [admin guide](ADMIN.md) explains how to trace a complaint, block or release a listing, search for an order and review sales and payouts.
 
 ## Manage user roles
 
@@ -48,7 +58,7 @@ For a new installation, the database operator must confirm the owner independent
 | Payments reviewer | Superadmin | Purchases, sales reports, payouts, wallet verification, disputes and refund retries |
 | Catalogue manager | Superadmin | Categories and promotion packages |
 
-Open [My account](/account) and select **Shop** or **Start selling**. The same verified member ID owns purchases, tickets, products and events. Each authenticated request derives both marketplace roles from that identity. This includes existing members and requires no migration. Suspension removes seller access while preserving shopping and support.
+Open [My account](/account) and select **Explore products** or **Start selling**. The same verified member ID owns purchases, tickets, products and events. Each authenticated request derives both marketplace roles from that identity. This includes existing members and requires no migration. Suspension removes seller access while preserving shopping and support.
 
 **Start selling** opens the [vendor dashboard](/dashboard). When verification is required, prepare drafts and select **Verify seller details**. Approval unlocks publishing on the next request. Optional verification allows selling without giving an account verified status. Existing buyers retain their purchases. Affiliate wallet access remains separate.
 
@@ -80,14 +90,14 @@ The optional listing assistant ranks categories using product details and option
 Standard listings have no subscription charge. Existing sales commissions apply on every plan. From [Products](/products), select **Promote a product** to feature one published listing. Up to two eligible products rotate at the top of Home and matching Explore results. Sponsored products appear once and follow marketplace filters. Explicit price ordering and Saved stay unchanged. Unpublished products lose placement. A card subscription keeps renewing until cancelled, even if a product is unpublished.
 
 1. Apply [the promotions migration](supabase/migrations/20261224182000_vendor_promotions.sql) to the private AKIBA database. The app uses a privileged server connection. Local SQLite initializes automatically. Standard selling works without the migration.
-2. Sign in as a catalogue manager or administrator and open [Manage packages](/admin/packages). Enter a name, optional description and whole-shilling price for each weekly, monthly or yearly package you want to offer. Check **Show to vendors** and save to publish. Uncheck and save to pause new purchases. All packages start hidden, including after upgrading from environment prices. Changes affect new checkouts only. Existing checkouts and card renewals keep their original prices. The private vault tables store package settings in `ak_runtime` and an audit record in `ak_reviews`.
+2. Sign in as a catalogue manager or administrator and open **Admin dashboard → Catalogue → [Premium packages](/admin/packages)**. Enter a name, optional description and whole-shilling price for each weekly, monthly or yearly package you want to offer. Check **Show to vendors** and save to publish. Uncheck and save to pause new purchases. All packages start hidden, including after upgrading from environment prices. Changes affect new checkouts only. Existing checkouts and card renewals keep their original prices. The private vault tables store package settings in `ak_runtime` and an audit record in `ak_reviews`.
 3. Mobile Money uses the existing collection gateway, verified callbacks and reconciliation. Each payment buys one period with manual renewal. This revenue goes to AKIBA with no seller payout or download. Check `ak_postings` for promotion entries. Use the local simulator to test approvals and declines.
 4. For auto-renewing cards, configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `APP_URL`. Subscribe the existing signed `/api/stripe` endpoint to `invoice.paid`, `customer.subscription.updated`, `customer.subscription.deleted` and `checkout.session.expired` alongside existing events. Verify recurring UGX checkout with the merchant's Stripe account in test mode. Paid invoices set the expiry, and sellers can stop renewal from [Premium](/premium). Check Stripe for card revenue.
 5. Set `AKIBA_PREMIUM_ENABLED=1` to accept new subscriptions after configuring prices and test payments. Unset it to pause new checkouts. This does not cancel existing subscriptions. Use separate databases for testing and production.
 
 ## Category administration
 
-Catalogue managers and administrators can open [Manage categories](/admin/categories) from the account menu or [My account](/account).
+Catalogue managers and administrators can open [Manage categories](/admin/categories) under **Admin dashboard → Catalogue → Categories**.
 
 The [category migration](supabase/migrations/20261223113827_categories.sql) loads the 365 original paths, six local sections, 24 local subcategories and seven additional Education entries. The live source is `akiba.categories`. New installations should also apply the [listing store migration](supabase/migrations/20261223114444_listing_store.sql) so moving a listing preserves the original file delivery and licence rules. The server reads the current hierarchy on each page request. The archived taxonomy JSON is used for regression checks.
 

@@ -566,6 +566,7 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
         "/settings/team",
         "/dashboard",
         "/support",
+        "/support?view=vendor",
         "/dashboard/sales",
         "/create",
         "/wallet",
@@ -2608,7 +2609,7 @@ test("Vendor decisions, content reports, privacy and immediate suspension", asyn
     id: denied.id,
     note: "Correct your name",
   });
-  assert.match(await get("/account", seller), /Correct your name/);
+  assert.match(await get("/account?apply=1", seller), /Correct your name/);
   const { id } = await vendor(base, seller, application);
   const review = { ...decision, id };
   await vendor(base, admin, { ...review, identity: false }, 400);
@@ -2793,11 +2794,17 @@ test("Vendor decisions, content reports, privacy and immediate suspension", asyn
   await send("events/save", { ...event, publish: false }, seller, 403);
   const suspended = (await props("/account", seller)).user;
   assert.deepEqual(suspended.roles, ["customer"]);
+  assert.doesNotMatch(await get("/events", seller), /href="\/events\/new"/);
+  assert.doesNotMatch(await get("/wallet", seller), /Your listings/);
+  assert.deepEqual((await props("/wallet", seller)).products, []);
   await get("/library", seller);
   await vendor(base, seller, application, 409);
   assert.equal((await fetch(base + "/l/" + listing)).status, 404);
   assert.equal((await fetch(base + "/events/" + live.id)).status, 404);
-  assert.match(await get("/account", seller), /Review of reported content/);
+  assert.match(
+    await get("/account?apply=1", seller),
+    /Review of reported content/,
+  );
   assert.match(await get(reviewPath, admin), /vendor-suspended/);
 });
 
@@ -2837,7 +2844,11 @@ test("Superadmin delegates scoped tools, audits role changes and revokes active 
   db.prepare(
     "INSERT INTO ak_staff_access(member,identity_id,superadmin) SELECT id,workos_id,1 FROM members WHERE id=?",
   ).run(root.id);
-  assert.match(await get("/account", owner), /Manage user roles/);
+  assert.match(await get("/admin/roles", owner), /Manage user roles/);
+  assert.doesNotMatch(
+    await get("/account", owner),
+    /href="\/admin|Manage user roles/,
+  );
   assert.equal(await status("/admin/vendors", employee), 404);
   assert.equal((await api(find)).id, target.id);
   await api({ ...find, email: legacy.email }, owner, 404);
@@ -2867,10 +2878,10 @@ test("Superadmin delegates scoped tools, audits role changes and revokes active 
     ),
   );
   assert.deepEqual(changes.map((r) => r.status).sort(), [200, 409]);
-  assert.match(await get("/account", employee), /Support agent/);
+  assert.match(await get("/admin", employee), /Support agent/);
   assert.equal(await status("/admin", ""), 307);
   assert.equal(await status("/admin", other), 404);
-  assert.match(await get("/account", owner), /Admin dashboard/);
+  assert.match(await get("/admin", owner), /Admin navigation/);
   assert.match(await get("/admin", owner), /User roles/);
   assert.deepEqual((await props("/admin", employee)).metrics, { support: 0 });
   for (const section of [
@@ -3113,6 +3124,10 @@ test("One account keeps buyer history, personal drafts, verification status and 
   const second = (await props("/products", other)).rows[0].id;
   await post("buy", { id: second }, member);
   assert.equal((await props("/library", signedIn)).rows[0].id, second);
+  assert.deepEqual(
+    (await props("/account", signedIn)).recent.map((r) => r.title),
+    ["Second book"],
+  );
   assert.equal((await props("/library", other)).rows[0].id, id);
 });
 
@@ -3171,7 +3186,7 @@ test("Admin controls seller publishing and queued payouts without granting appro
   assert.equal(user.canSell, true);
   assert.equal(user.vendorStatus, "unverified");
   assert.match(
-    await get("/account", seller),
+    await get("/account?apply=1", seller),
     /Seller verification is optional/,
   );
   assert.doesNotMatch(await get("/account", seller), /Approved vendor/);
@@ -3255,4 +3270,67 @@ test("Admin controls seller publishing and queued payouts without granting appro
   assert.equal((await props("/account", seller)).user.canSell, false);
   await post("save", product, seller, 403);
   await send("events/save", event, seller, 403);
+});
+
+test("Each dashboard has its own navigation and highlights the current page", async (t) => {
+  const { base, signIn, get, account } = await storefront(t);
+  const seller = await signIn("signup", account());
+  const admin = await signIn("login", { email: "review@example.org" });
+  async function sidebar(path, cookie, area) {
+    const html = await get(path, cookie);
+    const menus = [
+      ...html.matchAll(
+        /<nav aria-label="(Customer|Vendor|Admin) navigation">([\s\S]*?)<\/nav>/g,
+      ),
+    ];
+    assert.deepEqual(
+      menus.map((m) => m[1]),
+      [area, area],
+      path,
+    );
+    const nav = menus[0][2];
+    assert.equal(nav, menus[1][2], "Mobile and desktop links must match");
+    const current = [...nav.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)];
+    assert.equal(current.length, 1, path);
+    assert.ok(current[0][0].includes('href="' + path + '"'), path);
+    return [...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+  }
+  async function checkLinks(start, cookie, area) {
+    const links = await sidebar(start, cookie, area);
+    assert.equal(links.length, new Set(links).size);
+    for (const path of links) {
+      if (path !== start) await sidebar(path, cookie, area);
+    }
+    return links;
+  }
+  const customer = await checkLinks("/account", admin, "Customer");
+  assert.ok(
+    customer.includes("/events/tickets") && customer.includes("/library"),
+  );
+  assert.ok(
+    !customer.some(
+      (link) =>
+        link.startsWith("/admin") ||
+        ["/products", "/dashboard", "/support?queue=1"].includes(link),
+    ),
+  );
+  const draft = await checkLinks("/dashboard", seller, "Vendor");
+  assert.ok(draft.includes("/account?apply=1") && !draft.includes("/payouts"));
+  await approveVendor(base, signIn, seller);
+  const vendor = await checkLinks("/dashboard", seller, "Vendor");
+  assert.ok(vendor.includes("/events/manage") && vendor.includes("/payouts"));
+  assert.ok(
+    !vendor.some((link) =>
+      ["/admin", "/events/tickets", "/library"].includes(link),
+    ),
+  );
+  const staff = await checkLinks("/admin", admin, "Admin");
+  assert.ok(
+    staff.includes("/admin/settings") && staff.includes("/support?queue=1"),
+  );
+  assert.ok(
+    !staff.some((link) =>
+      ["/admin/roles", "/dashboard", "/library"].includes(link),
+    ),
+  );
 });
