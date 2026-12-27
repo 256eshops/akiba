@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Ticket, ArrowUpRight } from "lucide-react";
+import { GraduationCap, Plus, Ticket, ArrowUpRight } from "lucide-react";
 import { ugx } from "../lib/market";
 import { money } from "../lib/price";
 import { eventTime } from "../lib/event-format";
@@ -33,6 +33,10 @@ export default function VendorOverview({ vendor, paid, now, earnings, mode }) {
           <a className="btn" href="/events/new">
             <Ticket size={17} />
             New event
+          </a>
+          <a className="btn" href="/scholar/new">
+            <GraduationCap size={17} />
+            New course
           </a>
         </nav>
       </div>

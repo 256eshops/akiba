@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  GraduationCap,
   ShieldCheck,
   Clock3,
 } from "lucide-react";
@@ -59,6 +60,13 @@ export function SellerHome({ user, drafts }) {
           <CalendarDays size={22} />
           <span>
             New event<small>Free or paid tickets</small>
+          </span>
+          <ArrowRight size={17} />
+        </a>
+        <a href="/scholar/new">
+          <GraduationCap size={22} />
+          <span>
+            New course<small>Lessons, quizzes and certificates</small>
           </span>
           <ArrowRight size={17} />
         </a>
