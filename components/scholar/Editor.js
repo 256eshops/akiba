@@ -9,6 +9,7 @@ import {
   BookOpen,
   Eye,
 } from "lucide-react";
+import { Categories } from "../Categories";
 import { VerificationNotice } from "../SellerHome";
 import {
   lessons,
@@ -19,7 +20,8 @@ import {
 } from "../../lib/scholar/model";
 import { Upload, Attachment, Media, post, useTask } from "./Shared";
 
-export function NewCourse({ name }) {
+export function NewCourse({ name, category }) {
+  const [path, setPath] = useState(category);
   const { error, busy, run } = useTask();
   return (
     <form
@@ -53,6 +55,7 @@ export function NewCourse({ name }) {
         <input name="instructor" defaultValue={name} maxLength={100} required />
         <small>Shown on the course page and certificates.</small>
       </label>
+      <Categories required scholarOnly value={path} onChange={setPath} />
       {error}
       <button className="ak-cta" disabled={busy}>
         Create draft
@@ -523,6 +526,12 @@ export function Editor({
           <div className="sc-panel sc-stack">
             {field("title", "Course title", 120)}
             {field("instructor", "Instructor name", 100)}
+            <Categories
+              required
+              scholarOnly
+              value={course.category || "scholar"}
+              onChange={(category) => patch({ category })}
+            />
             {field("summary", "Course description", 2400, 4)}
             <div className="sc-split">
               {field("subject", "Subject", 80)}

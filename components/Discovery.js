@@ -39,6 +39,11 @@ import { categoryMedia, kindLabels, trail } from "../lib/categories";
 import { storeKeys } from "../lib/market";
 import { languages } from "../lib/uganda";
 
+function courseLink(path, category) {
+  return category === "scholar"
+    ? path
+    : path + "?category=" + encodeURIComponent(category);
+}
 function url(values) {
   const params = new URLSearchParams(
     Object.entries(values).filter(([, value]) => value),
@@ -302,11 +307,11 @@ export function Browse({ category, query, sort, filters, showCategories }) {
           </section>
           {style === "scholar" && (
             <nav aria-label="Scholar courses" className="sc-entry">
-              <a href="/scholar">
+              <a href={courseLink("/scholar", category)}>
                 <GraduationCap size={21} />
                 Browse courses <ChevronRight size={16} />
               </a>
-              <a href="/scholar/new">
+              <a href={courseLink("/scholar/new", category)}>
                 Create course <ArrowUpRight size={16} />
               </a>
             </nav>

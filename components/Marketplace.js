@@ -28,6 +28,7 @@ import { Preview, MobileBuy } from "./Uganda";
 import { sharePath } from "../lib/uganda";
 import { money } from "../lib/price";
 import { Print } from "./PageIntro";
+import CourseLinks from "./scholar/CourseLinks";
 import { Artwork, Browse, Filters, Hidden } from "./Discovery";
 
 export function Brand() {
@@ -267,6 +268,7 @@ function Explore({
   sort,
   filters,
   showCategories,
+  courses,
   list,
   setList,
   rows,
@@ -285,37 +287,40 @@ function Explore({
         <Filters {...current} />
       </div>
       <Browse {...current} showCategories={showCategories} />
-      <div className="ex-title ex-results">
-        <h2>
-          {search
-            ? "Results"
-            : category === "books" && categoryName(category) === "Books"
-              ? "All books"
-              : "Products"}{" "}
-          <small>{rows.length}</small>
-        </h2>
-        <div>
-          <select
-            aria-label="Sort products"
-            value={sort}
-            onChange={(e) => {
-              const url = new URL(location.href);
-              url.searchParams.set("sort", e.target.value);
-              location.assign(url);
-            }}
-          >
-            <option value="recent">Newest</option>
-            <option value="price">Lowest price</option>
-            <option value="highest">Highest price</option>
-          </select>
-          <button
-            aria-label={list ? "Grid view" : "List view"}
-            onClick={() => setList(!list)}
-          >
-            {list ? <LayoutGrid /> : <List />}
-          </button>
+      <CourseLinks courses={courses} />
+      {(!courses?.length || rows.length > 0) && (
+        <div className="ex-title ex-results">
+          <h2>
+            {search
+              ? "Results"
+              : category === "books" && categoryName(category) === "Books"
+                ? "All books"
+                : "Products"}{" "}
+            <small>{rows.length}</small>
+          </h2>
+          <div>
+            <select
+              aria-label="Sort products"
+              value={sort}
+              onChange={(e) => {
+                const url = new URL(location.href);
+                url.searchParams.set("sort", e.target.value);
+                location.assign(url);
+              }}
+            >
+              <option value="recent">Newest</option>
+              <option value="price">Lowest price</option>
+              <option value="highest">Highest price</option>
+            </select>
+            <button
+              aria-label={list ? "Grid view" : "List view"}
+              onClick={() => setList(!list)}
+            >
+              {list ? <LayoutGrid /> : <List />}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       {sort !== "recent" && !filters.currency && (
         <p className="ak-caption">Prices are sorted within each currency.</p>
       )}
@@ -426,7 +431,7 @@ export default function Marketplace(props) {
             />
           ))}
         </div>
-        {!items.length && (
+        {!items.length && !props.courses?.length && (
           <div className="ak-empty">
             <Print art="journal" />
             <h3>

@@ -20,7 +20,11 @@ export async function scholarTests(
     assert.equal(res.status, status, body.action + " " + (data.error || ""));
     return data;
   }
+  const category = "scholar/revision-courses";
+  const suffix = "?category=" + encodeURIComponent(category);
   const { id } = await post({
+    category,
+    summary: "Revision course description",
     action: "create",
     title: "Field research",
     instructor: "Alice K.",
@@ -56,6 +60,57 @@ export async function scholarTests(
   }
   const lesson = (id, type, title) => ({ id, type, title, files: [] });
   const session = await getProps(path + "/edit", owner);
+  await t.test(
+    "New product opens a private LMS draft in the selected Scholar category",
+    async () => {
+      const html = await (
+        await fetch(base + "/products/new", { headers: { cookie: owner } })
+      ).text();
+      assert.match(html, /value="lms">LMS course/);
+      assert.ok(html.indexOf('name="kind"') < html.indexOf('name="file0"'));
+      assert.equal(
+        (await getProps("/scholar/new" + suffix, owner)).category,
+        category,
+      );
+      assert.equal(session.course.category, category);
+      assert.equal(session.course.summary, "Revision course description");
+      assert.equal((await getProps("/products", owner)).courses[0].id, id);
+      assert.equal((await getProps("/discover" + suffix)).courses.length, 0);
+      await post(
+        { action: "create", title: "Wrong category", category: "books" },
+        owner,
+        400,
+      );
+      await post(
+        {
+          action: "create",
+          title: "Unknown category",
+          category: "scholar/unknown",
+        },
+        owner,
+        400,
+      );
+      await post(
+        {
+          action: "save",
+          id,
+          revision: 1,
+          course: { ...session.course, category: "books/fiction" },
+        },
+        owner,
+        400,
+      );
+      const otherDraft = await post(
+        { action: "create", title: "Study skills", category: "education" },
+        other,
+      );
+      assert.equal(
+        (await getProps("/scholar/" + otherDraft.id + "/edit", other)).course
+          .category,
+        "education",
+      );
+    },
+  );
   const course = {
     ...session.course,
     summary: "Record your observations",
@@ -166,6 +221,25 @@ export async function scholarTests(
         await attach("file", "template.pdf", Buffer.from("%PDF-template")),
       ];
       await post(publish);
+      const discovery = await getProps("/discover" + suffix);
+      assert.equal(discovery.courses[0].id, id);
+      assert.equal(discovery.courses[0].category, category);
+      assert.ok(!("sections" in discovery.courses[0]));
+      assert.equal((await getProps("/scholar" + suffix)).rows[0].id, id);
+      assert.equal(
+        (await getProps("/scholar?category=scholar%2Fstudy-guides")).rows
+          .length,
+        0,
+      );
+      assert.equal(
+        (await getProps("/discover?category=scholar")).courses[0].id,
+        id,
+      );
+      assert.equal(
+        (await getProps("/discover?category=scholar%2Fstudy-guides")).courses
+          .length,
+        0,
+      );
       await post(publish, owner, 409);
       const preview = await getProps(path);
       assert.doesNotMatch(
@@ -349,6 +423,7 @@ export async function scholarTests(
       const hold = { action: "moderate", id, blocked: true, reason: "Review" };
       await post(hold, owner, 403);
       await post(hold, reviewer);
+      assert.equal((await getProps("/discover" + suffix)).courses.length, 0);
       assert.equal((await read()).view, "locked");
       assert.equal(
         (await fetch(base + api + "certificate?id=" + certificate)).status,
