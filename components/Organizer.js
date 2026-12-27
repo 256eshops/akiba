@@ -299,10 +299,12 @@ export function ManageList(props) {
     <div className="ev-reader ev-flow">
       <div className="ug-row">
         <h1>Manage events</h1>
-        <a href="/events/new" className="ak-cta">
-          <Plus size={16} />
-          Create event
-        </a>
+        {props.user.roles.includes("vendor") && (
+          <a href="/events/new" className="ak-cta">
+            <Plus size={16} />
+            Create event
+          </a>
+        )}
       </div>
       {!props.rows.length && (
         <div className="ev-empty">

@@ -13,7 +13,6 @@ export default function Business({
   connected,
   mail,
   queued,
-  productCount,
   origin,
   invitation,
   unavailable,
@@ -26,7 +25,7 @@ export default function Business({
   if (view === "charge")
     return (
       <>
-        <h1>Why is there a charge?</h1>
+        <h1>Card charges</h1>
         <p>
           Check your purchase history and compare the amount and date with your
           statement.
@@ -130,53 +129,37 @@ export default function Business({
           <VendorOverview {...{ user, vendor, paid, now, earnings, mode }} />
         ) : (
           <div className="bar">
-            <h1>Sales</h1>
+            <h1>USD sales</h1>
             <a href="/earn?view=vendor">UGX sales &amp; earnings →</a>
             <a href="/events/manage">Ticket sales →</a>
           </div>
         )}
-        {view === "dashboard" && (
-          <h2 className="ak-activity">USD sales and audience</h2>
-        )}
-        <div className="ak-stats">
-          {[
-            ["USD sales", money(sum(paid, "amount"))],
-            ...[7, 28].map((days) => [
-              "Last " + days + " days",
-              money(
-                sum(
-                  paid.filter(
-                    (r) => Number(r.created) >= now - days * 86400000,
+        {view === "sales" ? (
+          <div className="ak-stats">
+            {[
+              ["USD sales", money(sum(paid, "amount"))],
+              ...[7, 28].map((days) => [
+                "Last " + days + " days",
+                money(
+                  sum(
+                    paid.filter(
+                      (r) => Number(r.created) >= now - days * 86400000,
+                    ),
+                    "amount",
                   ),
-                  "amount",
                 ),
-              ),
-            ]),
-            ["Customers", customers.length],
-            ["Followers", followers.length],
-          ].map(([name, value]) => (
-            <div key={name} className="panel pad">
-              {name}
-              <h2>{value}</h2>
-            </div>
-          ))}
-        </div>
-        {view === "dashboard" && (
-          <>
-            <Earnings now={now} paid={paid} />
-            <h2>Getting started</h2>
-            <div className="panel pad">
-              <a href="/settings/payments">
-                {connected ? "✓" : "○"} Connect a payout method
-              </a>
-              <a href="/products">
-                {productCount ? "✓" : "○"} Publish a product
-              </a>
-              <a href="/customers">
-                {paid.length ? "✓" : "○"} Make your first sale
-              </a>
-            </div>
-          </>
+              ]),
+              ["Customers", customers.length],
+              ["Followers", followers.length],
+            ].map(([name, value]) => (
+              <div key={name} className="panel pad">
+                {name}
+                <h2>{value}</h2>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Earnings now={now} paid={paid} />
         )}
         <h2 className="ak-activity">Recent USD and free orders</h2>
         {!rows.length && <p>No USD or free orders yet.</p>}

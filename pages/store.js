@@ -1,5 +1,5 @@
 import { SellerHome } from "../components/SellerHome";
-import { Menu, ChevronDown } from "lucide-react";
+import Workspace from "../components/Workspace";
 import { StoreHead } from "../components/ShareHead";
 import { load } from "../lib/store";
 import Admin from "../components/admin/Layout";
@@ -11,93 +11,42 @@ import Marketplace, { Header, Footer } from "../components/Marketplace";
 export async function getServerSideProps(ctx) {
   return load(ctx);
 }
-const vendorMenu = [
-  ["Vendor dashboard", "/dashboard"],
-  ["My products", "/products"],
-  ["My events", "/events/manage"],
-  ["Premium promotions", "/premium"],
-  ["Vendor support", "/support"],
-  ["UGX wallet", "/wallet"],
-  ["New product", "/products/new"],
-  ["Customers", "/customers"],
-  ["Sales", "/dashboard/sales"],
-  ["Payouts", "/payouts"],
-  ["Analytics", "/dashboard/audience"],
-  ["Churn", "/dashboard/churn"],
-  ["Followers", "/followers"],
-  ["Emails", "/emails"],
-  ["Workflows", "/workflows"],
-  ["Discounts", "/checkout/discounts"],
-  ["Upsells", "/checkout/upsells"],
-  ["Earn with referrals", "/earn"],
-  ["Vendor earnings", "/earn?view=vendor"],
-  ["Affiliates", "/affiliates"],
-  ["Collaborators", "/collaborators"],
-  ["Widgets", "/widgets"],
-  ["Piracy reports", "/dashboard/piracy_reports"],
-  ["Settings", "/settings"],
-  ["Help", "/help"],
-];
-const settings = [
-  ["Settings", "/settings"],
-  ["Profile", "/profile"],
-  ["Security", "/settings/password"],
-  ["Team", "/settings/team"],
-  ["Payout method", "/settings/payments"],
-  ["Social connections", "/settings/social_connections"],
-  ["Advanced", "/settings/advanced"],
-];
+const customerViews = new Set([
+  "library",
+  "wishlists",
+  "vault",
+  "saved",
+  "charge",
+  "settings",
+  "password",
+  "advanced",
+]);
+const publicViews = new Set([
+  "home",
+  "discover",
+  "product",
+  "preview",
+  "checkout",
+  "creator",
+]);
+const parents = {
+  create: "products",
+  edit: "products",
+  wishlists: "saved",
+  social_connections: "profile",
+};
 export default function Store(props) {
   const { view, user } = props;
-  const menu = user?.canSell
-    ? vendorMenu
-    : [
-        ["Vendor dashboard", "/dashboard"],
-        ["My products", "/products"],
-        ["My events", "/events/manage"],
-        ["Seller verification", "/account?apply=1"],
-        ["Support", "/support"],
-        ["My account", "/account"],
-      ];
-  if (props.drafts)
-    return (
-      <div className="akiba">
-        <StoreHead {...props} title="Vendor dashboard | AKIBA" />
-        <Header view="dashboard" user={user} />
-        <SellerHome {...props} />
-      </div>
-    );
   if (view === "review")
     return (
       <Admin user={user} section="review" title="Marketplace review">
         <Uganda {...props} />
       </Admin>
     );
-  if (
-    [
-      "wallet",
-      "vault",
-      "home",
-      "discover",
-      "saved",
-      "product",
-      "preview",
-    ].includes(view)
-  )
-    return (
-      <div className="akiba">
-        <StoreHead {...props} title={rowsTitle(props)} />
-        <Header {...{ view, user }} />
-        <main className="ak-wrap">
-          {["wallet", "vault"].includes(view) ? (
-            <Uganda {...props} />
-          ) : (
-            <Marketplace {...props} />
-          )}
-        </main>
-        <Footer />
-      </div>
-    );
+  const market = ["home", "discover", "saved", "product", "preview"].includes(
+    view,
+  );
+  const mobileMoney = view === "vault" || view === "wallet";
   const account = [
     "settings",
     "profile",
@@ -114,65 +63,50 @@ export default function Store(props) {
     "library",
     "wishlists",
   ].includes(view);
-  const seller =
-    user?.roles.includes("vendor") &&
-    !["checkout", "creator", "library", "wishlists", "charge"].includes(view);
   const Component = account ? Account : shop ? Shop : Business;
-  return (
-    <div className="akiba">
-      <StoreHead {...props} title={rowsTitle(props)} />
-      <Header {...{ view, user }} />
-      <div className={"store ak-store " + (seller ? "seller" : "")}>
-        {seller && (
-          <details className="ak-mobile-tools">
-            <summary>
-              <Menu size={18} /> Vendor tools <ChevronDown size={18} />
-            </summary>
-            <nav>
-              {menu.map(([title, href]) => (
-                <a key={href} href={href}>
-                  {title}
-                </a>
-              ))}
-            </nav>
-          </details>
-        )}
-        {seller && (
-          <aside className="sidebar">
-            <a href="/dashboard">Vendor tools</a>
-            {menu.map(([title, href]) => (
-              <a
-                key={href}
-                className={href.split("/").pop() === view ? "active" : ""}
-                href={href}
-              >
-                {title}
-              </a>
-            ))}
-          </aside>
-        )}
-        <div className="min-w-0">
-          <main>
-            {seller && (account || ["team", "payments"].includes(view)) && (
-              <div className="chips">
-                {settings.map(([label, path]) => (
-                  <a href={path} key={path}>
-                    {label}
-                  </a>
-                ))}
-              </div>
-            )}
-            {seller && view !== "dashboard" && (
-              <div className="ak-vendor-link">
-                <a href="/dashboard">← Vendor dashboard</a>
-                <small>{user.email}</small>
-              </div>
-            )}
-            <Component {...props} />
-          </main>
-        </div>
-      </div>
+  const head = (
+    <StoreHead
+      {...props}
+      title={
+        view === "dashboard" ? "Vendor dashboard | AKIBA" : rowsTitle(props)
+      }
+    />
+  );
+  const content = props.drafts ? (
+    <SellerHome {...props} />
+  ) : market || mobileMoney ? (
+    <main className="ak-wrap">
+      {mobileMoney ? <Uganda {...props} /> : <Marketplace {...props} />}
+    </main>
+  ) : (
+    <div className="store ak-store">
+      <main>
+        <Component {...props} />
+      </main>
     </div>
+  );
+  if (!user || publicViews.has(view)) {
+    return (
+      <div className="akiba">
+        {head}
+        <Header view={view} user={user} />
+        {content}
+        <Footer />
+      </div>
+    );
+  }
+  const customer =
+    customerViews.has(view) || (view === "wallet" && !user.canSell);
+  const active = parents[view] || view;
+  return (
+    <Workspace
+      user={user}
+      area={customer ? "Customer" : "Vendor"}
+      active={active}
+    >
+      {head}
+      {content}
+    </Workspace>
   );
 }
 function rowsTitle({ view, rows }) {

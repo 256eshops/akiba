@@ -1,6 +1,6 @@
 # AKIBA administration
 
-Sign in with a verified staff account and open **My account → Admin dashboard** or visit [/admin](/admin). The menu button opens navigation on a phone. Each page checks the current session and permissions on the server.
+Sign in with a verified staff account and open **Account menu → Admin dashboard** or visit [/admin](/admin). Use **Catalogue** for products, events, categories and premium packages. Use **Finance** for purchases, payouts, sales reports and payment reviews. Staff see only their permitted tools. A group with a single permitted link displays that link directly. On a phone, use the menu at the top left. Each page checks the current session and permissions on the server.
 
 ## Change seller verification
 

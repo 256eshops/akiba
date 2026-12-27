@@ -1,5 +1,4 @@
-import StaffLinks from "./StaffLinks";
-import SaleAlerts from "./SaleAlerts";
+import AccountMenu from "./AccountMenu";
 import { useCategories } from "./CategoryContext";
 import { useEffect, useState, useRef } from "react";
 import { Button } from "@openuidev/react-ui/Button";
@@ -22,8 +21,6 @@ import {
   Search,
   LayoutGrid,
   List,
-  UserRound,
-  ChevronDown,
   X,
   ArrowLeft,
   LockKeyhole,
@@ -36,7 +33,6 @@ import { sharePath } from "../lib/uganda";
 import { money } from "../lib/price";
 import { categoryMedia } from "../lib/categories";
 import { Browse, Filters, Hidden } from "./Discovery";
-import { Form } from "./Shared";
 
 const icons = [GraduationCap, Sprout, BookOpen, Headphones, Camera, House];
 const links = [
@@ -58,45 +54,18 @@ export function Brand() {
 
 export function Header({ user, view }) {
   const [count, setCount] = useState(0);
-  const [expanded, setExpanded] = useState(false);
-  const menu = useRef(null);
   useEffect(() => {
     fetch("/cart_items_count")
       .then((r) => r.json())
       .then((d) => setCount(d.cart_items_count || 0))
       .catch(() => {});
   }, [view, user]);
-  useEffect(() => {
-    if (!expanded) return;
-    function dismiss(event) {
-      if (
-        event.key === "Escape" ||
-        (event.type === "pointerdown" && !menu.current?.contains(event.target))
-      )
-        setExpanded(false);
-    }
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", dismiss);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", dismiss);
-    };
-  }, [expanded]);
   const suspended = user?.vendorStatus === "suspended";
-  const selling =
-    user &&
-    (user.canSell ||
-      ["dashboard", "edit", "create", "products"].includes(view));
-  const create = suspended
-    ? "/account"
-    : user
-      ? selling
-        ? "/create"
-        : "/dashboard"
-      : view === "sell"
-        ? "/login?next=/dashboard"
-        : "/sell";
-  const showDashboard = user && !suspended && view !== "dashboard";
+  const sellUrl = user
+    ? "/dashboard"
+    : view === "sell"
+      ? "/login?next=/dashboard"
+      : "/sell";
   const nav = links.map(([href, name, Icon, views]) => (
     <a
       key={name}
@@ -114,7 +83,6 @@ export function Header({ user, view }) {
           <Brand />
           <nav aria-label="Marketplace">{nav}</nav>
           <div className="ak-actions">
-            {user?.canSell && <SaleAlerts key={user.id} member={user.id} />}
             <a
               className="ak-cart"
               href="/checkout"
@@ -123,96 +91,18 @@ export function Header({ user, view }) {
               <ShoppingCart size={23} />
               {count > 0 && <span>{count}</span>}
             </a>
-            <span className="ak-divider" />
-            <div className="ak-account" ref={menu}>
-              <button
-                aria-label="Account menu"
-                onClick={() => setExpanded(!expanded)}
-                aria-expanded={expanded}
-              >
-                <span>
-                  <UserRound size={20} />
-                </span>
-                <ChevronDown size={16} />
-              </button>
-              {expanded && (
-                <div className="ak-menu">
-                  {user ? (
-                    <>
-                      <small className="ak-identity">
-                        Signed in as {user.email}
-                      </small>
-                      <a href="/account">My account</a>
-                      {!suspended && (
-                        <>
-                          <a href="/dashboard">Vendor dashboard</a>
-                          <a href="/products">My products</a>
-                          <a href="/events/manage">My events</a>
-                          {user.canSell ? (
-                            <a href="/premium">Premium promotions</a>
-                          ) : (
-                            <a href="/account?apply=1">Seller verification</a>
-                          )}
-                        </>
-                      )}
-                      <StaffLinks user={user} />
-                      <a href="/support">Get support</a>
-                      <a href="/wallet">Mobile Money wallet</a>
-                      {user.canSell && <a href="/profile">My seller profile</a>}
-                      <a href="/settings">Settings</a>
-                      <Form action="logout" label="Log out" />
-                    </>
-                  ) : (
-                    <>
-                      <a
-                        href={
-                          view === "sell" ? "/login?next=/dashboard" : "/login"
-                        }
-                      >
-                        Sign in
-                      </a>
-                      <a
-                        href={
-                          view === "sell"
-                            ? "/signup?next=/dashboard"
-                            : "/signup"
-                        }
-                      >
-                        Create account
-                      </a>
-                    </>
-                  )}
-                  <a href="/earn">Earn with referrals</a>
-                  <a href="/events/tickets">My tickets</a>
-                  {!user && <a href="/events/manage">Manage events</a>}
-                  <a href="/saved">Saved products</a>
-                  <a href="/library">USD orders</a>
-                  <a href="/help">Help center</a>
-                </div>
-              )}
-            </div>
-            <a className="ak-cta" href={showDashboard ? "/dashboard" : create}>
-              {showDashboard ? <LayoutGrid size={18} /> : <Plus size={19} />}
-              {suspended
-                ? "My account"
-                : !selling
-                  ? "Start selling"
-                  : showDashboard
-                    ? "Dashboard"
-                    : "Create"}
-            </a>
+            {!suspended && view !== "sell" && (
+              <a className="ak-cta" href={sellUrl}>
+                {user?.canSell ? <LayoutGrid size={18} /> : <Plus size={19} />}
+                {user?.canSell ? "Vendor dashboard" : "Start selling"}
+              </a>
+            )}
+            <AccountMenu user={user} sell={view === "sell"} />
           </div>
         </div>
       </header>
       <nav className="ak-dock" aria-label="Mobile navigation">
-        {nav.slice(0, 2)}
-        <a href={create} className="ak-plus">
-          <span>
-            <Plus size={23} />
-          </span>
-          {suspended ? "My account" : selling ? "Create" : "Start selling"}
-        </a>
-        {nav.slice(2, 4)}
+        {nav}
       </nav>
     </>
   );
@@ -495,7 +385,8 @@ export default function Marketplace(props) {
         <>
           <section className="ak-banner">
             <h1>
-              Hello, {firstName || "creator"} <span>👋</span>
+              {firstName ? "Hello, " + firstName : "Welcome to AKIBA"}{" "}
+              <span>👋</span>
             </h1>
             <p>
               From Kampala to your phone. Discover study guides, house plans and

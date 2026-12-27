@@ -183,7 +183,7 @@ export default function Shop({
   }
   return (
     <>
-      <h1>My orders</h1>
+      <h1>USD &amp; free orders</h1>
       {!user && (
         <p>
           <a href="/signup?next=/library">Create an account</a> with the same

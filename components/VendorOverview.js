@@ -1,25 +1,10 @@
 import { useState } from "react";
-import {
-  Package,
-  CalendarDays,
-  Megaphone,
-  Headphones,
-  Plus,
-  Ticket,
-  ArrowUpRight,
-} from "lucide-react";
+import { Plus, Ticket, ArrowUpRight } from "lucide-react";
 import { ugx } from "../lib/market";
 import { money } from "../lib/price";
 import { eventTime } from "../lib/event-format";
 
-export default function VendorOverview({
-  user,
-  vendor,
-  paid,
-  now,
-  earnings,
-  mode,
-}) {
+export default function VendorOverview({ vendor, paid, now, earnings, mode }) {
   const { events, products, ugxSales } = vendor;
   const [showAll, setShowAll] = useState(false);
   const usd = new Map();
@@ -39,9 +24,6 @@ export default function VendorOverview({
       <div className="ak-vendor-head">
         <div>
           <h1>Vendor dashboard</h1>
-          <small>
-            Signed in as {user.email} · <a href="/account">My purchases</a>
-          </small>
         </div>
         <nav aria-label="Publish">
           <a className="btn" href="/create">
@@ -54,19 +36,6 @@ export default function VendorOverview({
           </a>
         </nav>
       </div>
-      <nav className="ak-shortcuts" aria-label="Vendor tools">
-        {[
-          [Package, "My products", "/products"],
-          [CalendarDays, "My events", "/events/manage"],
-          [Megaphone, "Premium promotions", "/premium"],
-          [Headphones, "Vendor support", "/support"],
-        ].map(([Icon, label, href]) => (
-          <a href={href} key={href}>
-            <Icon size={21} />
-            {label}
-          </a>
-        ))}
-      </nav>
       <div className="ak-vendor-totals">
         {[
           ["UGX product sales", ugx(ugxSales), "/earn?view=vendor"],
