@@ -3278,6 +3278,29 @@ test("Each dashboard has its own navigation and highlights the current page", as
   const admin = await signIn("login", { email: "review@example.org" });
   async function sidebar(path, cookie, area) {
     const html = await get(path, cookie);
+    const docks = [
+      ...html.matchAll(/<nav class="ak-dock"[^>]*>([\s\S]*?)<\/nav>/g),
+    ];
+    assert.equal(docks.length, 1, path);
+    const tabs = [...docks[0][1].matchAll(/<a ([^>]+)>/g)].map((m) => m[1]);
+    assert.deepEqual(
+      tabs.map((tab) => tab.match(/href="([^"]+)"/)[1]),
+      ["/", "/discover", "/events", "/vault", "/saved"],
+      path,
+    );
+    const selected = {
+      "/events/tickets": "/events",
+      "/library": "/vault",
+      "/vault": "/vault",
+      "/saved": "/saved",
+    }[path];
+    assert.deepEqual(
+      tabs
+        .filter((tab) => tab.includes('aria-current="page"'))
+        .map((tab) => tab.match(/href="([^"]+)"/)[1]),
+      selected ? [selected] : [],
+      path,
+    );
     const menus = [
       ...html.matchAll(
         /<nav aria-label="(Customer|Vendor|Admin) navigation">([\s\S]*?)<\/nav>/g,

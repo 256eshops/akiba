@@ -1003,8 +1003,14 @@ div.ak-blank {
   .ak-header .ak-wrap {
     height: 68px;
   }
+  :root {
+    --ak-dock-space: calc(94px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.ak-dock) {
+    scroll-padding-bottom: var(--ak-dock-space);
+  }
   .akiba {
-    padding-bottom: calc(94px + env(safe-area-inset-bottom));
+    padding-bottom: var(--ak-dock-space);
   }
   .ak-dock {
     position: fixed;
