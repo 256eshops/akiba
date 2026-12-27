@@ -410,6 +410,37 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     },
   );
   await t.test(
+    "Homepage guides open distinct public articles and footer links stay available",
+    async () => {
+      const home = await get("/");
+      const section = home.match(
+        /<section[^>]+aria-labelledby="creator-guides"[^>]*>([\s\S]*?)<\/section>/,
+      )[1];
+      const links = [...section.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+      assert.equal(links[0], "/help");
+      assert.equal(links.length, 4);
+      assert.equal(new Set(links).size, 4);
+      for (const path of links.slice(1)) {
+        assert.match(path, /^\/help\/article\//);
+        assert.match(await get(path), /<article>/);
+      }
+      const footer = home.match(/<footer[^>]*>([\s\S]*?)<\/footer>/)[1];
+      for (const path of [
+        "/about",
+        "/pricing",
+        "/help",
+        "/privacy",
+        "/terms",
+      ]) {
+        assert.ok(footer.includes('href="' + path + '"'));
+        await get(path);
+      }
+      assert.match(footer, /href="#top"/);
+      assert.match(home, /<header id="top"/);
+    },
+  );
+
+  await t.test(
     "AKIBA samples, category filters and product previews",
     async () => {
       const home = await get("/");
