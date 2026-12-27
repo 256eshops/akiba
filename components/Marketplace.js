@@ -13,9 +13,9 @@ import {
   Sprout,
   Headphones,
   House,
-  Compass,
+  ArrowUp,
   Ticket,
-  ShoppingBag,
+  ChevronRight,
   ShoppingCart,
   Plus,
   CircleUserRound,
@@ -61,7 +61,7 @@ export function Header({ user, view }) {
       : "/sell";
   return (
     <>
-      <header className="ak-header">
+      <header id="top" className="ak-header">
         <div className="ak-wrap">
           <Brand />
           <nav aria-label="Marketplace">
@@ -220,7 +220,7 @@ function Save({ item, selected, toggle }) {
     </>
   );
 }
-function CatalogCard({ item, selected, toggle }) {
+function CatalogCard({ item, selected, toggle, featured }) {
   const { categoryName } = useCategories();
   const section = useCategories().styleFor(item.category);
   return (
@@ -235,7 +235,16 @@ function CatalogCard({ item, selected, toggle }) {
         }
       >
         <div className="ak-frame">
-          <Cover item={item} />
+          {featured &&
+          !item.sample &&
+          !item.cover &&
+          storeKeys.includes(section) ? (
+            <div className="ak-art ak-collection-cover">
+              <img src={"/images/collections/" + section + ".webp"} alt="" />
+            </div>
+          ) : (
+            <Cover item={item} />
+          )}
           {item.sponsored && <span className="ak-sponsored">Sponsored</span>}
           {item.id === "afro-fusion" && (
             <span className="ak-play">
@@ -248,7 +257,7 @@ function CatalogCard({ item, selected, toggle }) {
             {categoryName(item.category) || item.kind}
           </span>
           <h3>{item.title}</h3>
-          <p>{item.creator || "AKIBA creator"}</p>
+          {item.creator && <p>{item.creator}</p>}
           <strong>
             {item.sample
               ? ugx(item.options[0][2])
@@ -260,6 +269,11 @@ function CatalogCard({ item, selected, toggle }) {
             {item.kind === "membership" ? "/mo" : ""}
           </strong>
         </div>
+        {featured && (
+          <span className="ak-pick-action">
+            {item.sample ? "Preview" : "View product"} <ArrowRight size={17} />
+          </span>
+        )}
       </a>
       <Save item={item} selected={selected} toggle={toggle} />
     </article>
@@ -413,10 +427,13 @@ export default function Marketplace(props) {
             </a>
           </div>
         )}
-        <div className={"ak-grid" + (list ? " ak-list" : "")}>
+        <div
+          className={"ak-grid" + (home ? " ak-picks" : list ? " ak-list" : "")}
+        >
           {items.map((item) => (
             <CatalogCard
               key={item.id}
+              featured={home}
               item={item}
               selected={selected(item)}
               toggle={toggle}
@@ -444,44 +461,46 @@ export default function Marketplace(props) {
           <p className="ak-caption">Sample listings · Preview only</p>
         )}
       </section>
-      {home && <Updates />}
+      {home && <CreatorGuides />}
     </>
   );
 }
 
-function Updates() {
+const creatorGuides = [
+  [
+    "149-publish-your-first-product",
+    "Publish your first product",
+    "Files, covers and pricing",
+  ],
+  ["13-getting-paid", "How creators get paid", "Mobile Money and Stripe"],
+  [
+    "3002-sell-tickets-and-check-in-guests",
+    "Sell event tickets",
+    "Bookings and guest check-in",
+  ],
+];
+
+function CreatorGuides() {
   return (
-    <section className="ak-section">
+    <section
+      className="ak-section ak-learning"
+      aria-labelledby="creator-guides"
+    >
       <div className="ak-heading">
-        <h2>Creator guides</h2>
+        <h2 id="creator-guides">Creator guides</h2>
         <a href="/help">
-          View all
-          <ArrowRight />
+          View all <ArrowRight />
         </a>
       </div>
       <div className="ak-guides">
-        {[
-          [
-            "Getting started",
-            "Publish your first digital product",
-            "/create",
-            BookOpen,
-          ],
-          [
-            "Payouts",
-            "How creators get paid",
-            "/help/article/13-getting-paid",
-            ShoppingBag,
-          ],
-          ["Resources", "Browse the help center", "/help", Compass],
-        ].map(([label, title, path, Icon]) => (
-          <a href={path} key={path}>
-            <Icon />
+        {creatorGuides.map(([slug, title, description]) => (
+          <a href={"/help/article/" + slug} key={slug}>
+            <span aria-hidden="true" />
             <div>
-              <small>{label}</small>
               <h3>{title}</h3>
+              <p>{description}</p>
             </div>
-            <ArrowRight size={18} />
+            <ChevronRight size={18} aria-hidden="true" />
           </a>
         ))}
       </div>
@@ -732,21 +751,31 @@ function Detail({
 
 export function Footer() {
   return (
-    <footer className="ak-wrap ak-footer">
-      <Brand />
-      <nav>
-        {[
-          ["About", "/about"],
-          ["Pricing", "/pricing"],
-          ["Help", "/help"],
-          ["Privacy", "/privacy"],
-          ["Terms", "/terms"],
-        ].map(([label, url]) => (
-          <a key={url} href={url}>
-            {label}
-          </a>
-        ))}
-      </nav>
+    <footer className="ak-footer">
+      <div className="ak-wrap">
+        <Brand />
+        <nav aria-label="Footer">
+          {[
+            ["About", "/about"],
+            ["Pricing", "/pricing"],
+            ["Help", "/help"],
+            ["Privacy", "/privacy"],
+            ["Terms", "/terms"],
+          ].map(([label, url]) => (
+            <a key={url} href={url}>
+              {label}
+            </a>
+          ))}
+        </nav>
+        <a
+          className="ak-back-top"
+          href="#top"
+          aria-label="Back to top"
+          title="Back to top"
+        >
+          <ArrowUp size={18} />
+        </a>
+      </div>
     </footer>
   );
 }
