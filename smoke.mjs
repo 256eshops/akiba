@@ -429,6 +429,19 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
           /class="ak-card"/,
         );
       }
+      const books = await get(
+        "/discover?category=books&currency=UGX&sort=highest",
+      );
+      assert.match(books, /<h1[^>]*>Books<\/h1>/);
+      assert.match(books, /aria-label="Marketplace categories"/);
+      assert.match(books, /Browse by genre/);
+      assert.match(books, /aria-controls="topics"/);
+      assert.match(books, /<dialog[^>]+aria-labelledby="filter-title"/);
+      assert.match(
+        books,
+        /currency=UGX&amp;sort=highest&amp;category=books%2Fshort-stories/,
+      );
+      assert.match(books, /href="\/discover" aria-current="page"/);
       assert.match(await get("/discover?query=Kintu"), /Nansana/);
       assert.match(await get("/discover?category=scholar"), /Study Guides/);
       assert.match(
