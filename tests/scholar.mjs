@@ -76,10 +76,11 @@ export async function scholarTests(
       assert.equal(session.course.summary, "Revision course description");
       assert.equal((await getProps("/products", owner)).courses[0].id, id);
       assert.equal((await getProps("/discover" + suffix)).courses.length, 0);
-      await post(
-        { action: "create", title: "Wrong category", category: "books" },
-        owner,
-        400,
+      assert.match(html, /Create LMS course/);
+      assert.match(html, /Downloadable course or tutorial/);
+      assert.equal((await getProps("/scholar/new", owner)).category, "");
+      assert.ok(
+        session.categoryRows.some((row) => row.path === "books/fiction"),
       );
       await post(
         {
@@ -95,7 +96,7 @@ export async function scholarTests(
           action: "save",
           id,
           revision: 1,
-          course: { ...session.course, category: "books/fiction" },
+          course: { ...session.course, category: "books/unknown" },
         },
         owner,
         400,
@@ -108,6 +109,55 @@ export async function scholarTests(
         (await getProps("/scholar/" + otherDraft.id + "/edit", other)).course
           .category,
         "education",
+      );
+    },
+  );
+  await t.test(
+    "LMS products use the same category tree as downloads",
+    async () => {
+      const paths = (await getProps("/products/new", owner)).categoryRows.map(
+        (r) => r.path,
+      );
+      assert.deepEqual(
+        session.categoryRows.map((r) => r.path),
+        paths,
+      );
+      for (const category of [
+        "books/fiction",
+        "build/interiors",
+        "shamba/poultry",
+        "beats/drum-kits",
+        "shots/portraits",
+        "3d/3d-assets/accessories/bags",
+      ]) {
+        const { id } = await post(
+          { action: "create", title: "Course draft", category },
+          other,
+        );
+        const draft = await getProps("/scholar/" + id + "/edit", other);
+        assert.equal(draft.course.category, category);
+        assert.equal(
+          (
+            await getProps(
+              "/scholar/new?category=" + encodeURIComponent(category),
+              other,
+            )
+          ).category,
+          category,
+        );
+        assert.equal(
+          (await getProps("/discover?category=" + encodeURIComponent(category)))
+            .courses.length,
+          0,
+        );
+      }
+      assert.equal(
+        (
+          await fetch(base + "/scholar/new?category=missing", {
+            headers: { cookie: owner },
+          })
+        ).status,
+        404,
       );
     },
   );
@@ -407,6 +457,15 @@ export async function scholarTests(
       await post({ ...publish, revision: 2, course: next });
       assert.equal((await read()).course.title, course.title);
       assert.equal((await getProps(path, buyer)).eligible, true);
+      assert.equal(
+        (await getProps("/discover?kind=lms&price=paid&currency=USD"))
+          .courses[0].id,
+        id,
+      );
+      assert.equal(
+        (await getProps("/discover?kind=lms&price=free")).courses.length,
+        0,
+      );
       await post(enroll, other, 403);
       const learner = (await getProps("/account", other)).user.id,
         receipt = randomUUID();
@@ -434,6 +493,102 @@ export async function scholarTests(
       assert.equal((await read()).certificate, certificate);
       await post(enroll, other, 403);
       assert.equal((await getProps("/scholar?q=research")).rows.length, 0);
+    },
+  );
+
+  await t.test(
+    "LMS courses follow the published category, including parent collections and hidden branches",
+    async () => {
+      const category = "3d/3d-assets/accessories/bags";
+      const draft = await post({
+        action: "create",
+        title: "Design bags",
+        category,
+      });
+      const editPath = "/scholar/" + draft.id + "/edit";
+      const data = {
+        ...(await getProps(editPath, owner)).course,
+        summary: "Create a bag from scratch",
+        instructor: "Alice K.",
+        sections: [
+          {
+            id: randomUUID(),
+            title: "Get started",
+            lessons: [
+              {
+                ...lesson(randomUUID(), "Lesson", "First sketch"),
+                body: "Private pattern",
+              },
+            ],
+          },
+        ],
+      };
+      const release = {
+        action: "publish",
+        id: draft.id,
+        course: data,
+        revision: 1,
+      };
+      await post(release);
+      const list = async (category, extra = "") =>
+        (
+          await getProps(
+            "/discover?category=" + encodeURIComponent(category) + extra,
+          )
+        ).courses;
+      for (const branch of [category, "3d/3d-assets", "3d", "build"]) {
+        const items = await list(branch);
+        assert.equal(items[0].id, draft.id);
+        assert.equal(items[0].category, category);
+        assert.ok(!JSON.stringify(items).includes("Private pattern"));
+      }
+      assert.equal((await list("scholar")).length, 0);
+      assert.equal((await list("3d/3d-assets/accessories/belts")).length, 0);
+      assert.equal(
+        (
+          await list("3d", "&kind=lms&price=free&language=English&sort=price")
+        )[0].id,
+        draft.id,
+      );
+      assert.equal((await list("3d", "&kind=lms&language=Luganda")).length, 0);
+      assert.equal(await list("3d", "&kind=ebook"), undefined);
+      const match = await getProps("/discover?query=Design+bags&kind=lms");
+      assert.equal(match.courses[0].id, draft.id);
+      assert.equal(match.rows.length, 0);
+      assert.equal(
+        (await getProps("/scholar?category=build")).rows[0].id,
+        draft.id,
+      );
+      assert.equal(
+        (await getProps("/scholar?category=scholar")).rows.length,
+        0,
+      );
+      const update = { ...data, category: "shamba/poultry" };
+      await post({ ...release, action: "save", course: update, revision: 2 });
+      assert.equal((await list("3d"))[0].id, draft.id);
+      assert.equal((await list(update.category)).length, 0);
+      await post({ ...release, course: update, revision: 3 });
+      assert.equal((await list("3d")).length, 0);
+      assert.equal((await list("shamba"))[0].id, draft.id);
+      const disable = db.prepare(
+        "UPDATE categories SET active=? WHERE path='shamba'",
+      );
+      disable.run(0);
+      try {
+        await post(
+          { action: "create", title: "Hidden", category: update.category },
+          owner,
+          400,
+        );
+        await post({ ...release, course: update, revision: 4 }, owner, 400);
+        assert.equal((await getProps("/scholar?q=Design+bags")).rows.length, 0);
+        assert.equal((await fetch(base + "/scholar/" + draft.id)).status, 404);
+        await post({ ...enroll, id: draft.id }, buyer, 403);
+      } finally {
+        disable.run(1);
+      }
+      await post({ ...enroll, id: draft.id }, buyer);
+      await post({ action: "pause", id: draft.id, revision: 4 });
     },
   );
 }

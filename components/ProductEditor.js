@@ -1,7 +1,7 @@
 import { VerificationNotice } from "./SellerHome";
 import { useState, useEffect } from "react";
 import { Button } from "@openuidev/react-ui/Button";
-import { kindLabels, storeKey } from "../lib/categories";
+import { kindLabels, marketplaceKinds, storeKey } from "../lib/categories";
 import { ugx } from "../lib/market";
 import { suggestions } from "../lib/listing-assistant";
 import { tiers, languages, split } from "../lib/uganda";
@@ -253,12 +253,6 @@ export default function ProductEditor({
     user.canSell && mobile && !unavailable && (paused || linked);
   const membership = kind === "membership";
   const lms = kind === "lms" && !p.id;
-  const scholar = categories.styleFor(path) === "scholar";
-  const offerCourse = !p.id && stores.includes("scholar");
-  function selectType(value) {
-    if (value === "lms" && !scholar) setPath("scholar");
-    setKind(value);
-  }
   function save(e) {
     e.preventDefault();
     if (busy) return;
@@ -350,7 +344,7 @@ export default function ProductEditor({
               defaultValue={p.title}
               placeholder={
                 lms
-                  ? "e.g. Biology revision course"
+                  ? "e.g. Poultry farming for beginners"
                   : "e.g. Biology revision notes"
               }
               onChange={(e) =>
@@ -363,25 +357,24 @@ export default function ProductEditor({
             <select
               name="kind"
               value={kind}
-              onChange={(e) => selectType(e.target.value)}
+              onChange={(e) => setKind(e.target.value)}
             >
-              {offerCourse && <option value="lms">LMS course</option>}
-              {Object.entries(kindLabels).map(([value, label]) => (
-                <option
-                  key={value}
-                  value={value}
-                  disabled={shillings && value === "membership"}
-                >
-                  {value === "course" && offerCourse
-                    ? "Downloadable course or tutorial"
-                    : label}
-                  {shillings && value === "membership" ? " (USD only)" : ""}
-                </option>
-              ))}
+              {Object.entries(p.id ? kindLabels : marketplaceKinds).map(
+                ([value, label]) => (
+                  <option
+                    key={value}
+                    value={value}
+                    disabled={shillings && value === "membership"}
+                  >
+                    {label}
+                    {shillings && value === "membership" ? " (USD only)" : ""}
+                  </option>
+                ),
+              )}
             </select>
           </label>
 
-          {!lms && !path && matches.length > 0 && (
+          {!path && matches.length > 0 && (
             <div
               className="ak-category-picks"
               aria-label="Suggested categories"
@@ -402,18 +395,19 @@ export default function ProductEditor({
             value={path}
             onChange={setPath}
             required={lms || canPublish}
-            scholarOnly={lms}
           />
-          {offerCourse && !lms && (scholar || kind === "course") && (
+          {!p.id && !lms && (
             <button
               className="ak-lms-option"
               type="button"
-              onClick={() => selectType("lms")}
+              onClick={() => setKind("lms")}
             >
               <GraduationCap size={24} />
               <span>
                 Create LMS course
-                <small>Video lessons, quizzes and certificates</small>
+                <small>
+                  Build lessons, quizzes and certificates in any category
+                </small>
               </span>
               <ArrowRight size={18} />
             </button>

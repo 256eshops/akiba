@@ -55,7 +55,7 @@ export function NewCourse({ name, category }) {
         <input name="instructor" defaultValue={name} maxLength={100} required />
         <small>Shown on the course page and certificates.</small>
       </label>
-      <Categories required scholarOnly value={path} onChange={setPath} />
+      <Categories required value={path} onChange={setPath} />
       {error}
       <button className="ak-cta" disabled={busy}>
         Create draft
@@ -528,7 +528,6 @@ export function Editor({
             {field("instructor", "Instructor name", 100)}
             <Categories
               required
-              scholarOnly
               value={course.category || "scholar"}
               onChange={(category) => patch({ category })}
             />

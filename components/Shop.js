@@ -34,11 +34,9 @@ export default function Shop({
             <a className="btn" href="/products/new">
               New product
             </a>
-            {props.stores?.includes("scholar") && (
-              <a className="ug-link" href="/scholar/new">
-                New LMS course →
-              </a>
-            )}
+            <a className="ug-link" href="/scholar/new">
+              New LMS course →
+            </a>
             {user.canSell ? (
               <a href="/premium">Promote a product →</a>
             ) : (

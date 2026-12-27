@@ -1,13 +1,14 @@
 import { ChevronRight, GraduationCap } from "lucide-react";
 import { coursePath, fileUrl } from "../../lib/scholar/model";
 
-export default function CourseLinks({ courses, edit = false }) {
+export default function CourseLinks({ courses, edit = false, more }) {
   if (!courses?.length) return null;
   return (
     <section className="sc-recent" aria-label="LMS courses">
       <div>
         <h2>LMS courses</h2>
         {edit && <a href="/scholar/studio">Course studio →</a>}
+        {more && <a href={more}>View all →</a>}
       </div>
       {courses.map((c) => (
         <a key={c.id} href={coursePath(c.id) + (edit ? "/edit" : "")}>

@@ -29,6 +29,7 @@ import { sharePath } from "../lib/uganda";
 import { money } from "../lib/price";
 import { Print } from "./PageIntro";
 import CourseLinks from "./scholar/CourseLinks";
+import { courseFilters } from "../lib/scholar/model";
 import { Artwork, Browse, Filters, Hidden } from "./Discovery";
 
 export function Brand() {
@@ -269,6 +270,7 @@ function Explore({
   filters,
   showCategories,
   courses,
+  moreCourses,
   list,
   setList,
   rows,
@@ -287,7 +289,14 @@ function Explore({
         <Filters {...current} />
       </div>
       <Browse {...current} showCategories={showCategories} />
-      <CourseLinks courses={courses} />
+      <CourseLinks
+        courses={courses}
+        more={
+          moreCourses &&
+          "/scholar?" +
+            new URLSearchParams({ ...courseFilters(current), q: search })
+        }
+      />
       {(!courses?.length || rows.length > 0) && (
         <div className="ex-title ex-results">
           <h2>
