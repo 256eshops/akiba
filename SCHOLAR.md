@@ -12,11 +12,12 @@ content from Tusoma.
 ## Teach a course
 
 1. Open **Vendor → My products → New product**. Set **Product type** to
-   **LMS course** and select a Scholar subcategory such as **Revision Courses**.
-   If you have already picked a Scholar category, you can also tap
-   **Create LMS course** below it. Enter a title and instructor name.
+   **LMS course** and choose any active category or subcategory. You can also
+   select a category first and tap **Create LMS course** without losing it.
+   Revision Courses remains a regular subcategory for courses and downloads.
+   Enter a title and instructor name.
    Choose **Continue to course builder** to save a private draft.
-   You can also start from **Explore → Scholar → Create course** or
+   You can also start from **Explore → any category → Create course** or
    **Vendor → Course studio**. Find recent drafts in **My products** and
    all your courses in **Course studio**.
 2. In **Details**, review the category, description, subject, language, level,
@@ -62,8 +63,9 @@ The web record preserves Unicode names. The PDF uses standard Latin fonts.
   migrations, before deploying these routes. The six tables use the private
   `akiba` schema, row security and revoked public client privileges. SQLite
   initializes the shared tables automatically for local development.
-- Keep Scholar active in the category manager and include `scholar` if
-  `AKIBA_STORES` is set. Configure `APP_URL` for the canonical verification URL.
+- The active marketplace category controls course visibility. Older courses
+  without a category remain in Scholar. The `AKIBA_STORES` setting limits
+  UGX file delivery profiles. Configure `APP_URL` for the verification URL.
 - Admins and vendor reviewers use **Admin → Scholar courses** at
   `/admin/courses`. Open a published course to inspect its material. Enter
   a reason to suspend or restore it. Holds block learning, public verification

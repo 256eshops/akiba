@@ -1,16 +1,7 @@
 import { useCategories } from "./CategoryContext";
 import { trail } from "../lib/categories";
-export function Categories({
-  value,
-  onChange,
-  required = false,
-  scholarOnly = false,
-}) {
-  const { childrenOf, categoryName, byPath, styleFor } = useCategories();
-  const choicesFor = (parent) =>
-    childrenOf(parent).filter(
-      (path) => !scholarOnly || styleFor(path) === "scholar",
-    );
+export function Categories({ value, onChange, required = false }) {
+  const { childrenOf, categoryName, byPath } = useCategories();
   const levels = ["", ...trail(value)];
   if (value && !byPath.has(value))
     return (
@@ -18,7 +9,7 @@ export function Categories({
         Category unavailable. Choose a new category.
         <select required value="" onChange={(e) => onChange(e.target.value)}>
           <option value="">Choose a category</option>
-          {choicesFor("").map((path) => (
+          {childrenOf("").map((path) => (
             <option key={path} value={path}>
               {categoryName(path)}
             </option>
@@ -30,7 +21,7 @@ export function Categories({
     <>
       <input type="hidden" name="category" value={value} />
       {levels.map((parent, i) => {
-        const choices = choicesFor(parent);
+        const choices = childrenOf(parent);
         if (!choices.length) return null;
         return (
           <label key={parent}>

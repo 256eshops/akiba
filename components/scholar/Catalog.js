@@ -9,7 +9,7 @@ import {
   BookOpen,
   LockKeyhole,
 } from "lucide-react";
-import { coursePath } from "../../lib/scholar/model";
+import { coursePath, courseFilters } from "../../lib/scholar/model";
 import { Preview } from "./Editor";
 import { Progress, Cover, CertLink, post, useTask } from "./Shared";
 
@@ -120,11 +120,12 @@ export function Catalog({
   search,
   page,
   more,
-  category = "scholar",
+  category = "",
+  filters,
+  sort,
 }) {
   const { categoryName } = useCategories();
-  const filter =
-    view === "catalog" && category !== "scholar" ? { category } : {};
+  const filter = courseFilters({ filters, category, sort });
   const query = filter.category
     ? "?category=" + encodeURIComponent(category)
     : "";
@@ -137,8 +138,8 @@ export function Catalog({
     <div className="sc-stack">
       {view === "catalog" ? (
         <>
-          <a href={"/discover?category=" + encodeURIComponent(category)}>
-            ← {filter.category ? categoryName(category) : "Scholar resources"}
+          <a href={"/discover" + query}>
+            ← {filter.category ? categoryName(category) : "Explore"}
           </a>
           <section className="sc-hero">
             <div>
@@ -171,9 +172,9 @@ export function Catalog({
       )}
       {(admin || view === "catalog") && (
         <form className="sc-search">
-          {filter.category && (
-            <input type="hidden" name="category" value={category} />
-          )}
+          {Object.entries(filter).map(([name, value]) => (
+            <input type="hidden" key={name} name={name} value={value} />
+          ))}
           <Search size={18} />
           <input
             type="search"
@@ -185,7 +186,9 @@ export function Catalog({
           <button className="ak-cta">Search</button>
         </form>
       )}
-      {filter.category && <a href="/scholar">Browse all Scholar courses →</a>}
+      {!!Object.keys(filter).length && (
+        <a href="/scholar">Browse all courses →</a>
+      )}
       {rows.length ? (
         <div className="sc-grid">
           {rows.map((r) => (
@@ -215,9 +218,7 @@ export function Catalog({
           ) : learning ? (
             <a href="/scholar">Find a course →</a>
           ) : (
-            !admin && (
-              <a href="/discover?category=scholar">Explore study resources →</a>
-            )
+            !admin && <a href={"/discover" + query}>Explore products →</a>
           )}
         </div>
       )}

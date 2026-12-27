@@ -642,6 +642,8 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
       await signIn("signup", credentials);
       for (const path of [
         "/premium",
+        "/scholar/new?category=books%2Ffiction",
+        "/scholar/new?category=3d%2F3d-assets%2Faccessories%2Fbags",
         "/products/new",
         "/products",
         "/library",

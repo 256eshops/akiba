@@ -164,9 +164,12 @@ Free purchases work without payment credentials. Use `DEMO_CHECKOUT=1 SQLITE_FIL
    | --- | --- |
    | Redirect URI | `http://localhost:3000/api/auth/callback` |
    | Sign-in endpoint | `http://localhost:3000/login` |
+   | Custom sign-up URL | Leave empty to use the hosted AuthKit form |
    | Sign-out redirect | `http://localhost:3000/` |
 
-3. Restart the server. Visit `/signup`, finish verification, then check that `/dashboard` loads. Sign out, then return through `/login`. Use the same hostname as `APP_URL` throughout the flow so the browser can return the state cookie. Configure a separate WorkOS environment and credentials for production.
+   AKIBA's `/signup` starts a WorkOS request with the sign-up screen hint. Pointing the custom sign-up URL back to this route causes a redirect loop.
+
+3. Restart the server. Visit `/sell`, choose **Create account**, complete the hosted registration and check that `/dashboard` loads. Sign out, then return through `/login`. Use the same hostname as `APP_URL` throughout the flow so the browser can return the state cookie. Configure a separate WorkOS environment and credentials for production.
 
 AuthKit handles sign-in, registration and password recovery. Account routes require a verified email. Without credentials the sign-in endpoints return 503. There is no local password login. The browser holds an opaque HttpOnly cookie for up to 30 days. The server stores the sealed WorkOS session and checks it on authenticated requests. Settings → Advanced signs out other devices.
 
