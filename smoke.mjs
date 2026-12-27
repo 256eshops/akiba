@@ -440,6 +440,46 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
     },
   );
 
+  const props = (html) =>
+    JSON.parse(
+      html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s)[1],
+    ).props.pageProps;
+  await t.test(
+    "Marketplace shortcuts, help topics and empty cart lead to working destinations",
+    async () => {
+      const home = await get("/");
+      const highlights = home.match(
+        /<nav aria-label="More on AKIBA"[^>]*>([\s\S]*?)<\/nav>/,
+      )[1];
+      for (const path of ["/events", "/earn"]) {
+        assert.ok(highlights.includes('href="' + path + '"'));
+        await get(path);
+      }
+      assert.match(home, /images\/collections\/books.webp/);
+      const help = await get("/help");
+      const links = [...help.matchAll(/href="\/help\/article\/([^"]+)"/g)].map(
+        (m) => m[1],
+      );
+      assert.deepEqual(
+        links.sort(),
+        props(help)
+          .items.map((g) => g.slug)
+          .sort(),
+      );
+      assert.equal(links.length, new Set(links).size);
+      const filtered = await get("/help?q=check%20in%20guests");
+      assert.match(
+        filtered,
+        /href="\/help\/article\/3002-sell-tickets-and-check-in-guests"/,
+      );
+      assert.doesNotMatch(filtered, /href="\/help\/article\/13-getting-paid"/);
+      assert.match(await get("/help?q=zzzzzzmissing"), /Clear search/);
+      assert.match(
+        await get("/checkout"),
+        /Your cart is empty[\s\S]*href="\/discover"/,
+      );
+    },
+  );
   await t.test(
     "AKIBA samples, category filters and product previews",
     async () => {
@@ -740,10 +780,6 @@ test("Public pages, seller, private delivery and buyer", async (t) => {
   assert.match(await get("/library", buyer), /Private tutorial/);
   assert.match(await get("/sales", owner), /12\.50/);
 
-  const props = (html) =>
-    JSON.parse(
-      html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s)[1],
-    ).props.pageProps;
   const getProps = async (path, cookie) => props(await get(path, cookie));
   await t.test(
     "Every category level is browsable and price bounds use the selected currency",

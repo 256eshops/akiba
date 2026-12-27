@@ -1,0 +1,616 @@
+/* Shared print details for the market, guides and personal collections. */
+.akiba {
+  --display: Georgia, "Times New Roman", serif;
+  --cream: #fff1d6;
+}
+.ak-print {
+  display: block;
+  width: 76px;
+  aspect-ratio: 1;
+  background: url(/images/creator-guides.webp) left center / 300% 100% no-repeat;
+  mix-blend-mode: multiply;
+}
+.ak-print[data-art="wallet"] {
+  background-position: center;
+}
+.ak-print[data-art="tickets"] {
+  background-position: right center;
+}
+.akiba :is(.ak-banner, .ak-intro, .ak-detail, .ev-flow, .ak-checkout) h1,
+.akiba:not(.aa) .ak-earn h1 {
+  font-family: var(--display);
+  color: var(--pine);
+  letter-spacing: -0.046em;
+  line-height: 1.07;
+  overflow-wrap: anywhere;
+}
+.ak-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28%;
+  align-items: center;
+  column-gap: 4%;
+  row-gap: 20px;
+  border-radius: 22px;
+  padding: clamp(22px, 4vw, 42px);
+  background:
+    repeating-radial-gradient(
+      ellipse at 105% 158%,
+      transparent 0 22px,
+      #be772112 23px,
+      transparent 24px
+    ),
+    var(--cream);
+  isolation: isolate;
+}
+.ak-intro h1 {
+  margin: 0;
+  font-size: clamp(32px, 4.4vw, 52px);
+  text-wrap: balance;
+}
+.ak-intro .ak-print {
+  grid-area: 1 / 2 / 3;
+  width: min(100%, 220px);
+  justify-self: center;
+}
+.ak-intro p,
+.ak-public .ak-intro p {
+  margin: 10px 0 0;
+  color: #475443;
+  font-size: clamp(15px, 1.6vw, 18px);
+  line-height: 1.5;
+  max-width: 58ch;
+}
+.ak-intro :is(.ak-search, .ev-search, .ak-seller-entry) {
+  width: 100%;
+  margin: 0;
+  max-width: 560px;
+}
+.ak-intro .ev-search button {
+  background: var(--green);
+  color: white;
+}
+.ak-intro .ev-search button:hover {
+  background: var(--pine);
+}
+.ak-public article .ak-intro {
+  row-gap: 0;
+  margin-bottom: 24px;
+}
+.ak-public article > p {
+  margin-inline: auto;
+  max-width: 100%;
+  color: #334d40;
+}
+.ak-public .ak-related {
+  margin: 34px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+}
+.ak-public nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.ak-public nav[aria-label="Breadcrumb"] {
+  padding: 12px 0;
+  margin: 0;
+  gap: 8px;
+  font-size: 14px;
+}
+.ak-public nav span {
+  color: var(--muted);
+}
+.ak-topics {
+  margin-top: 22px;
+  columns: 2 320px;
+  column-gap: 20px;
+}
+.ak-topics section {
+  break-inside: avoid;
+  padding: 16px 18px 6px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-bottom: 16px;
+}
+.ak-topics h2,
+.ak-topics a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ak-topics h2 {
+  margin: 0 0 12px;
+  font-size: 19px;
+  color: var(--pine);
+}
+.ak-topics h2 svg {
+  color: #bd570f;
+}
+.ak-topics a {
+  min-height: 46px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 550;
+  padding-block: 8px;
+}
+.ak-topics a svg {
+  color: var(--green);
+  flex-shrink: 0;
+}
+.ak-topics a:hover,
+.ak-no-guides a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ak-no-guides {
+  margin-top: 24px;
+}
+.ak-articles {
+  gap: 12px;
+  margin-top: 20px;
+}
+.ak-articles p {
+  line-height: 1.55;
+}
+.ak-earn-intro .ak-print {
+  float: right;
+  width: clamp(78px, 18%, 150px);
+  margin-left: 14px;
+}
+.ak-earn-intro p {
+  margin-block: 10px;
+}
+.ak-earn-intro small {
+  color: #465c50;
+}
+.ak-earn-intro > div {
+  display: flow-root;
+}
+@media (max-width: 700px) {
+  .ak-intro {
+    padding: 18px 16px;
+    border-radius: 17px;
+    grid-template-columns: minmax(0, 1fr) 31%;
+    gap: 16px 3%;
+  }
+  .ak-intro .ak-print {
+    grid-row: 1;
+  }
+  .ak-intro > :last-child:not(.ak-print) {
+    grid-column: 1/-1;
+  }
+  .ak-intro h1 {
+    font-size: clamp(26px, 7.5vw, 36px);
+  }
+  .ak-intro p {
+    font-size: 14px;
+  }
+  .ak-intro .ev-search {
+    padding-left: 10px;
+    gap: 5px;
+  }
+  .ak-intro .ev-search input {
+    height: 34px;
+    font-size: 14px;
+  }
+  .ak-public article .ak-intro {
+    display: block;
+  }
+  .ak-public article .ak-intro .ak-print {
+    display: none;
+  }
+  .ak-public article .ak-intro p {
+    font-size: 16px;
+  }
+  .ak-public form .ak-cta {
+    padding-inline: 12px;
+  }
+  .ak-public .ak-related {
+    gap: 6px 16px;
+  }
+}
+
+/* The home search sits below the illustration on phones. */
+.ak-banner {
+  margin-top: 24px;
+  border-radius: 22px;
+  padding: clamp(30px, 4vw, 52px) 4%;
+  background:
+    linear-gradient(90deg, #fff0d4 29%, #fff0d400 65%),
+    #fff0d4 url(/images/akiba-hero.webp) right center / auto 100% no-repeat;
+}
+.ak-banner h1 {
+  max-width: 54%;
+  font-size: clamp(36px, 4.2vw, 58px);
+}
+.ak-banner p {
+  margin: 10px 0 22px;
+  font-size: clamp(16px, 1.4vw, 19px);
+  color: #394f3d;
+  max-width: 45%;
+}
+.ak-banner .ak-search {
+  max-width: 49%;
+}
+.ak-tile {
+  background: var(--paper);
+  text-align: center;
+  border-radius: 16px;
+  padding: 10px 6px 14px;
+  overflow-wrap: anywhere;
+  transition: transform 0.18s;
+}
+.ak-tile > span {
+  height: clamp(78px, 8vw, 110px);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.ak-tile img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+.ak-tile img.ex-upload {
+  border-radius: 10px;
+  max-width: 88%;
+}
+.ak-tile strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.ak-tile small {
+  display: block;
+  font-size: 13px;
+  color: #475443;
+}
+.ak-highlights {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ak-highlights a {
+  background: #e5f2e9;
+  color: var(--pine);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-radius: 15px;
+  padding: 16px 20px;
+}
+.ak-highlights a:first-child {
+  background: var(--pine);
+  color: white;
+}
+.ak-highlights a:first-child > svg:first-child {
+  color: #ffbc67;
+  transform: rotate(-12deg);
+}
+.ak-highlights a:hover {
+  box-shadow: 0 0 0 2px #63957c;
+}
+.ak-highlights svg {
+  flex: none;
+}
+.ak-highlights span {
+  flex: 1;
+}
+.ak-highlights small {
+  display: block;
+  font-size: 14px;
+}
+@media (max-width: 1050px) {
+  .ak-categories {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .ak-banner {
+    background-size:
+      100% 100%,
+      70% auto;
+  }
+}
+@media (max-width: 740px) {
+  .ak-banner {
+    margin-top: 14px;
+    border-radius: 17px;
+    padding: 20px 16px 16px;
+    background:
+      linear-gradient(0deg, #fff0d4 27%, #fff0d400 50%),
+      linear-gradient(90deg, #fff0d4 38%, #fff0d4e0 49%, #fff0d400 62%),
+      #fff0d4 url(/images/akiba-hero.webp) top right / auto min(36vw, 80%)
+        no-repeat;
+  }
+  .ak-banner h1 {
+    font-size: clamp(24px, 6.9vw, 38px);
+    max-width: 53%;
+  }
+  .ak-banner h1 span {
+    display: block;
+  }
+  .ak-banner p {
+    font-size: clamp(13px, 3.6vw, 16px);
+    max-width: 51%;
+    margin: 9px 0 16px;
+    line-height: 1.4;
+  }
+  .ak-banner .ak-search {
+    max-width: none;
+  }
+  .ak-categories {
+    gap: 9px;
+  }
+  .ak-tile {
+    padding: 6px 4px 10px;
+    border-radius: 13px;
+  }
+  .ak-tile > span {
+    height: clamp(62px, 18vw, 95px);
+  }
+  .ak-tile strong {
+    font-size: clamp(14px, 4vw, 17px);
+  }
+  .ak-tile small {
+    display: none;
+  }
+  .ak-highlights {
+    gap: 0;
+    grid-template-columns: 1fr;
+    margin-top: 16px;
+    border-radius: 15px;
+    overflow: hidden;
+  }
+  .ak-highlights a {
+    border-radius: 0;
+    padding: 11px 14px;
+    font-size: 15px;
+  }
+  .ak-highlights small {
+    font-size: 13px;
+  }
+  .ak-section > .ak-heading {
+    margin-bottom: 8px;
+  }
+}
+.ak-detail .ak-author {
+  gap: 6px;
+}
+.ak-info > p {
+  line-height: 1.6;
+}
+.ak-info .ak-report {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 18px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ev-filters a {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}
+.ev-filters a[aria-current] {
+  color: white;
+  background: var(--green);
+  border-color: var(--green);
+}
+.ev-top {
+  margin: 24px 0 16px;
+}
+.ev-card footer {
+  color: var(--green);
+}
+.ev-checkout {
+  border-top: 4px solid var(--green);
+}
+.akiba .ak-checkout {
+  max-width: 800px;
+  min-width: 0;
+}
+.ak-checkout .panel {
+  background: white;
+}
+.ak-checkout .ak-subtotal {
+  background: #eaf5ec;
+  border-color: #cbded0;
+}
+.ak-subtotal h2 {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.ak-checkout form[action="/api/remove"] button {
+  background: white;
+  color: #9e3518;
+  border: 1px solid #ead7cc;
+}
+.ak-checkout form[action="/api/remove"] button:hover {
+  background: #fff1e9;
+}
+.ak-empty {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+.ak-empty .ak-print {
+  margin: 0 auto 14px;
+  width: 104px;
+}
+.ak-empty .ak-cta.btn {
+  display: inline-flex;
+  margin-top: 10px;
+  align-items: center;
+  gap: 8px;
+}
+.ak-store .cards .panel .flex {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ak-store .cards .panel .price {
+  font-variant-numeric: tabular-nums;
+}
+
+.ak-workspace .ev {
+  padding-top: clamp(24px, 3vw, 44px);
+}
+.ak-workspace :is(.ak-editor, .ug-card, .ev-flow) :is(input, textarea, select) {
+  font-weight: 400;
+}
+.ak-banner .ak-search input::placeholder,
+.ak-intro input::placeholder {
+  color: #5b6860;
+  opacity: 1;
+}
+/* Keep workspaces compact and let the information lead. */
+.ak-workspace.aa {
+  background: #faf9f4;
+  --edge: #e3e4db;
+}
+.ak-workspace .aa-bar {
+  background: #fffefa;
+}
+.ak-workspace .aa-content h1,
+.ak-workspace .ak-vendor-head h1,
+.ak-workspace .ak-customer h1,
+.ak-seller-home h1 {
+  color: var(--pine);
+  letter-spacing: -0.045em;
+}
+.ak-workspace
+  :is(
+    .aa-panel,
+    .panel,
+    .ug-card,
+    .aa-metrics a,
+    .ak-recent,
+    .ak-customer-cards a
+  ) {
+  border-radius: 16px;
+  box-shadow: 0 3px 12px #273e2d04;
+}
+.ak-workspace .aa-metrics a,
+.ak-workspace .ak-vendor-totals a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.ak-workspace .aa-metrics strong {
+  margin: 4px 0 0;
+  line-height: 1;
+}
+.aa-metrics a:not(:first-child) .aa-row svg:first-child {
+  color: var(--green);
+}
+.ak-workspace .ak-vendor-totals a:first-child {
+  background: var(--pine);
+  color: #e6f9df;
+  border-color: var(--pine);
+}
+.ak-vendor-totals a:first-child strong {
+  color: white;
+}
+.ak-vendor-totals strong {
+  letter-spacing: -0.045em;
+}
+.ak-workspace :is(.aa-metrics, .ak-vendor-totals, .ak-customer-cards) a:hover {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+}
+.ak-workspace :is(.aa-task, .ak-recent a, .ak-draft-row):hover {
+  background: #f2f7f0;
+}
+.ak-workspace
+  :is(
+    .aa-task,
+    .aa-search button,
+    .aa-tabs a,
+    .ak-customer-links a,
+    .ak-draft-row
+  ) {
+  min-height: 44px;
+}
+.ak-workspace .ak-customer-cards a {
+  background: #fff9ed;
+}
+.ak-customer-cards .ak-print {
+  width: 78px;
+}
+.ak-draft-empty {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--muted);
+}
+.ak-draft-empty .ak-print {
+  flex: none;
+}
+.ak-editor-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+}
+.ak-editor-title h1 {
+  margin: 0;
+}
+.ak-workspace main:has(.ak-editor) {
+  max-width: 890px;
+}
+.ak-workspace .ak-editor {
+  margin-top: 20px;
+}
+.ak-workspace :is(.ak-editor, .aa-panel, .ug-card, .ev-flow) label {
+  font-weight: 600;
+}
+.ak-workspace :is(.ak-editor, .ug-card, .ev-flow) label small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.ak-workspace :is(.ak-editor, .ug-card, .ev-flow) summary {
+  padding-block: 6px;
+}
+.ak-workspace
+  :is(.ak-editor, .ug-card, .ev-flow, .aa-search)
+  :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .ak-customer-cards .ak-print {
+    grid-row: span 2;
+    width: 54px;
+  }
+  .ak-customer-cards a {
+    padding: 10px 14px;
+  }
+  .ak-workspace .aa-metrics a {
+    gap: 6px;
+  }
+  .ak-workspace .ak-vendor-totals span {
+    line-height: 1.3;
+  }
+  .ak-workspace
+    :is(.ak-editor, .ug-card, .ev-flow, .aa-search)
+    :is(input:not([type="file"]), select, textarea) {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .akiba :is(.ak-card, .ak-tile, .ak-heading a svg) {
+    transform: none;
+    transition: none;
+  }
+}

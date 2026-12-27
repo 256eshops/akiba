@@ -1,5 +1,16 @@
+import { PageIntro } from "../components/PageIntro";
 import ShareHead from "../components/ShareHead";
-import { ArrowRight, Search } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronRight,
+  Search,
+  ShoppingBag,
+  Store,
+  Ticket,
+  Wallet,
+  UserRound,
+  BookOpen,
+} from "lucide-react";
 import { Header, Footer } from "../components/Marketplace";
 import { shareOrigin } from "../lib/app-origin.mjs";
 import { guides, pages } from "../lib/guides";
@@ -70,7 +81,9 @@ export async function getServerSideProps({ params, req, res, query }) {
             .toLowerCase()
             .includes(props.term.toLowerCase()),
         )
-        .map(({ title, slug, description }) => ({ title, slug, description }));
+        .map(({ id, title, slug, description }) =>
+          posts ? { title, slug, description } : { id, title, slug },
+        );
   } else {
     if (
       !Object.hasOwn(pages, path) ||
@@ -83,6 +96,45 @@ export async function getServerSideProps({ params, req, res, query }) {
   res.setHeader("Cache-Control", "private, no-store");
   props.user = await member(req);
   return { props };
+}
+
+const topics = [
+  ["Buying & downloads", ShoppingBag, [191, 199, 193, 195]],
+  ["Selling products", Store, [149, 60, 42, 126, 128, 82]],
+  ["Event tickets", Ticket, [3001, 3002]],
+  ["Payments & fees", Wallet, [13, 47, 66]],
+  ["Account & dashboard", UserRound, [67, 74, 169]],
+];
+
+function HelpTopics({ items }) {
+  const byId = new Map(items.map((g) => [g.id, g]));
+  const other = items.filter(
+    (g) => !topics.some(([, , ids]) => ids.includes(g.id)),
+  );
+  return (
+    <div className="ak-topics">
+      {[...topics, ["More guides", BookOpen, other.map((g) => g.id)]].map(
+        ([label, Icon, ids]) => {
+          const entries = ids.map((id) => byId.get(id)).filter(Boolean);
+          if (!entries.length) return null;
+          return (
+            <section key={label}>
+              <h2>
+                <Icon size={20} aria-hidden="true" />
+                {label}
+              </h2>
+              {entries.map((g) => (
+                <a key={g.slug} href={"/help/article/" + g.slug}>
+                  {g.title}
+                  <ChevronRight size={16} aria-hidden="true" />
+                </a>
+              ))}
+            </section>
+          );
+        },
+      )}
+    </div>
+  );
 }
 
 export default function Public({
@@ -108,18 +160,30 @@ export default function Public({
       />
       <Header user={user} />
       <main className="ak-wrap ak-public">
-        <nav>
-          <a href="/">AKIBA</a>
-          <a href="/about">About</a>
-          <a href="/features">Features</a>
-          <a href="/pricing">Pricing</a>
-          <a href="/blog">Stories</a>
-          <a href="/help">Help</a>
+        <nav aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <ChevronRight size={14} aria-hidden="true" />
+          {article && (blog || section === "help") ? (
+            <a href={"/" + section}>
+              {blog ? "Creator stories" : "Help center"}
+            </a>
+          ) : (
+            <span aria-current="page">{title}</span>
+          )}
         </nav>
         {article ? (
           <article>
-            <h1>{title}</h1>
-            <h2>{article.description}</h2>
+            <PageIntro
+              title={title}
+              description={article.description}
+              art={
+                path === "pricing" || [13, 47, 66].includes(article.id)
+                  ? "wallet"
+                  : [3001, 3002].includes(article.id)
+                    ? "tickets"
+                    : "journal"
+              }
+            />
             <p>{article.body}</p>
             {section === "mcp" && <code>{origin}/api/mcp</code>}
             <a className="ak-cta" href={article.href}>
@@ -128,38 +192,64 @@ export default function Public({
           </article>
         ) : (
           <>
-            <h1>{title}</h1>
-            <form className="ak-search">
-              <Search />
-              <input
-                className="openui-input"
-                type="search"
-                name="q"
-                aria-label="Search guides"
-                placeholder="Search guides"
-                defaultValue={term}
-              />
-              <button className="ak-cta">Search</button>
-            </form>
+            <PageIntro
+              title={title}
+              art="journal"
+              description={
+                blog
+                  ? "Practical ideas for building your storefront."
+                  : "Find answers about buying, selling and getting paid."
+              }
+            >
+              <form className="ak-search" role="search">
+                <Search />
+                <input
+                  className="openui-input"
+                  type="search"
+                  name="q"
+                  aria-label="Search guides"
+                  placeholder="Search guides"
+                  defaultValue={term}
+                />
+                <button className="ak-cta">Search</button>
+              </form>
+            </PageIntro>
             {!items.length && (
-              <p>
+              <p className="ak-no-guides">
                 No matching guides. <a href={"/" + section}>Clear search</a>
               </p>
             )}
-            <div className="ak-articles">
-              {items.map((g) => (
-                <a
-                  href={(blog ? "/blog/p/" : "/help/article/") + g.slug}
-                  key={g.slug}
-                >
-                  <h2>{g.title}</h2>
-                  <p>{g.description}</p>
-                  <ArrowRight />
-                </a>
-              ))}
-            </div>
+            {blog ? (
+              <div className="ak-articles">
+                {items.map((g) => (
+                  <a href={"/blog/p/" + g.slug} key={g.slug}>
+                    <h2>{g.title}</h2>
+                    <p>{g.description}</p>
+                    <ArrowRight />
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <HelpTopics items={items} />
+            )}
           </>
         )}
+        <nav aria-label="More from AKIBA" className="ak-related">
+          {Object.entries({
+            about: "About",
+            features: "Features",
+            pricing: "Pricing",
+            blog: "Stories",
+            help: "Help",
+          }).map(
+            ([key, label]) =>
+              path !== key && (
+                <a href={"/" + key} key={key}>
+                  {label}
+                </a>
+              ),
+          )}
+        </nav>
       </main>
       <Footer />
     </div>

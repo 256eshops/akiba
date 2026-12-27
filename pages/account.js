@@ -1,12 +1,5 @@
-import {
-  ArrowRight,
-  ShoppingBag,
-  Ticket,
-  BookOpen,
-  Bookmark,
-  Store,
-  Compass,
-} from "lucide-react";
+import { Print } from "../components/PageIntro";
+import { ArrowRight, Bookmark, Store, Compass } from "lucide-react";
 import Head from "next/head";
 import { useState } from "react";
 import Workspace from "../components/Workspace";
@@ -200,12 +193,12 @@ function CustomerHome({ user, name, recent }) {
           <h2>My purchases</h2>
           <div className="ak-customer-cards">
             {[
-              [ShoppingBag, "Mobile Money orders", "Open vault", "/vault"],
-              [BookOpen, "USD & free orders", "Open library", "/library"],
-              [Ticket, "Event tickets", "View tickets", "/events/tickets"],
-            ].map(([Icon, label, text, url]) => (
+              ["wallet", "Mobile Money orders", "Open vault", "/vault"],
+              ["journal", "USD & free orders", "Open library", "/library"],
+              ["tickets", "Event tickets", "View tickets", "/events/tickets"],
+            ].map(([art, label, text, url]) => (
               <a href={url} key={url}>
-                <Icon size={23} />
+                <Print art={art} />
                 <strong>{label}</strong>
                 <span>
                   {text}

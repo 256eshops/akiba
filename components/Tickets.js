@@ -1,3 +1,4 @@
+import { PageIntro } from "./PageIntro";
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@openuidev/react-ui/Button";
 import {
@@ -25,19 +26,13 @@ export function EventList(props) {
   }
   return (
     <>
-      <div className="ev-hero">
-        <div>
-          <h1>Events in Uganda</h1>
-          <p>
-            Book your place at concerts, creative workshops and local meetups.
-          </p>
-          <SearchBox
-            {...{ search, filter }}
-            placeholder="Event, organizer or venue"
-          />
-        </div>
-        <img src="/images/event-pass.svg" alt="" />
-      </div>
+      <PageIntro
+        title="Events in Uganda"
+        art="tickets"
+        description="Find concerts, workshops and meetups near you."
+      >
+        <SearchBox {...{ search, filter }} placeholder="Search events" />
+      </PageIntro>
       <div className="ev-top">
         <h2>What’s on</h2>
         <div className="ev-filters">
