@@ -1,3 +1,4 @@
+import { MarketplaceLinks, MobileNavigation } from "./MarketplaceNavigation";
 import AccountMenu from "./AccountMenu";
 import { useCategories } from "./CategoryContext";
 import { useEffect, useState, useRef } from "react";
@@ -35,14 +36,6 @@ import { categoryMedia } from "../lib/categories";
 import { Browse, Filters, Hidden } from "./Discovery";
 
 const icons = [GraduationCap, Sprout, BookOpen, Headphones, Camera, House];
-const links = [
-  ["/", "Home", House, ["home"]],
-  ["/discover", "Explore", Compass, ["discover", "product", "preview"]],
-  ["/events", "Events", Ticket, ["events"]],
-  ["/vault", "Vault", ShoppingBag, ["library", "vault"]],
-  ["/saved", "Saved", Bookmark, ["saved", "wishlists"]],
-];
-
 export function Brand() {
   return (
     <a href="/" className="ak-brand">
@@ -66,22 +59,14 @@ export function Header({ user, view }) {
     : view === "sell"
       ? "/login?next=/dashboard"
       : "/sell";
-  const nav = links.map(([href, name, Icon, views]) => (
-    <a
-      key={name}
-      href={href}
-      aria-current={views.includes(view) ? "page" : undefined}
-    >
-      <Icon size={19} />
-      {name}
-    </a>
-  ));
   return (
     <>
       <header className="ak-header">
         <div className="ak-wrap">
           <Brand />
-          <nav aria-label="Marketplace">{nav}</nav>
+          <nav aria-label="Marketplace">
+            <MarketplaceLinks view={view} />
+          </nav>
           <div className="ak-actions">
             <a
               className="ak-cart"
@@ -101,9 +86,7 @@ export function Header({ user, view }) {
           </div>
         </div>
       </header>
-      <nav className="ak-dock" aria-label="Mobile navigation">
-        {nav}
-      </nav>
+      <MobileNavigation view={view} />
     </>
   );
 }
