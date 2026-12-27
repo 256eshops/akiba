@@ -9,58 +9,7 @@ import {
   suggestions,
 } from "../lib/listing-assistant";
 
-export function Categories({ value, onChange, required = false }) {
-  const { childrenOf, categoryName, byPath } = useCategories();
-  const levels = ["", ...trail(value)];
-  if (value && !byPath.has(value))
-    return (
-      <label>
-        Category unavailable. Choose a new category.
-        <select required value="" onChange={(e) => onChange(e.target.value)}>
-          <option value="">Choose a category</option>
-          {childrenOf().map((path) => (
-            <option key={path} value={path}>
-              {categoryName(path)}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  return (
-    <>
-      <input type="hidden" name="category" value={value} />
-      {levels.map((parent, i) => {
-        const choices = childrenOf(parent);
-        if (!choices.length) return null;
-        return (
-          <label key={parent}>
-            {i === 0
-              ? "Category"
-              : i === 1
-                ? "Subcategory"
-                : "Under " + categoryName(parent)}
-            <select
-              required={required && !parent}
-              value={levels[i + 1] || parent}
-              onChange={(e) => onChange(e.target.value)}
-            >
-              <option value={parent}>
-                {parent ? "All " + categoryName(parent) : "Choose a category"}
-              </option>
-              {choices.map((path) => (
-                <option value={path} key={path}>
-                  {categoryName(path)}
-                </option>
-              ))}
-            </select>
-          </label>
-        );
-      })}
-    </>
-  );
-}
-
-export function ListingAssistant({ onCategory }) {
+export function ListingAssistant({ onCategory, onDescription }) {
   const categories = useCategories();
   const { categoryName } = categories;
   const [audience, setAudience] = useState("");
@@ -134,8 +83,7 @@ export function ListingAssistant({ onCategory }) {
   }
   function apply(e) {
     const field = e.currentTarget.form.elements.namedItem("description");
-    field.value = result.draft;
-    field.dispatchEvent(new Event("input", { bubbles: true }));
+    onDescription(result.draft);
     field.focus();
     setMessage("Description added. You can still edit it before saving.");
   }

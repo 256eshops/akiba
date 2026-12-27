@@ -35,7 +35,7 @@ import {
   NotebookPen,
   GraduationCap,
 } from "lucide-react";
-import { categoryMedia, kindLabels, trail } from "../lib/categories";
+import { categoryMedia, marketplaceKinds, trail } from "../lib/categories";
 import { storeKeys } from "../lib/market";
 import { languages } from "../lib/uganda";
 
@@ -293,24 +293,22 @@ export function Browse({ category, query, sort, filters, showCategories }) {
                   </span>
                 ))}
               </nav>
-              <h1 className={current.name.length > 12 ? "ex-long" : ""}>
+              <h1 className={current.name.length > 9 ? "ex-long" : ""}>
                 {current.name}
               </h1>
               {current.subtitle && <p>{current.subtitle}</p>}
             </div>
             <Artwork row={current} style={style} />
           </section>
-          {style === "scholar" && (
-            <nav aria-label="Scholar courses" className="sc-entry">
-              <a href="/scholar">
-                <GraduationCap size={21} />
-                Browse courses <ChevronRight size={16} />
-              </a>
-              <a href="/scholar/new">
-                Create course <ArrowUpRight size={16} />
-              </a>
-            </nav>
-          )}
+          <nav aria-label="LMS courses" className="sc-entry">
+            <a href={"/scholar?category=" + encodeURIComponent(category)}>
+              <GraduationCap size={21} />
+              Browse courses <ChevronRight size={16} />
+            </a>
+            <a href={"/scholar/new?category=" + encodeURIComponent(category)}>
+              Create course <ArrowUpRight size={16} />
+            </a>
+          </nav>
           {!query && <Topics {...{ paths, category, link }} />}
         </>
       ) : (
@@ -329,7 +327,7 @@ export function Filters({ filters, category, query, sort }) {
   const current = { category, query, sort };
   const active = Object.entries(filters).filter(([, v]) => v);
   const chip = {
-    kind: kindLabels[filters.kind],
+    kind: marketplaceKinds[filters.kind],
     verified: "Verified sellers",
     min: "From " + filters.min,
     max: "Up to " + filters.max,
@@ -380,7 +378,7 @@ export function Filters({ filters, category, query, sort }) {
               Product type
               <select name="kind" defaultValue={filters.kind}>
                 <option value="">All types</option>
-                {Object.entries(kindLabels).map(([value, label]) => (
+                {Object.entries(marketplaceKinds).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

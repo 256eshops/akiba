@@ -1,3 +1,4 @@
+import CourseLinks from "./scholar/CourseLinks";
 import { EmptyCollection } from "./PageIntro";
 import { VerificationNotice } from "./SellerHome";
 import { ugx } from "../lib/market";
@@ -33,6 +34,9 @@ export default function Shop({
             <a className="btn" href="/products/new">
               New product
             </a>
+            <a className="ug-link" href="/scholar/new">
+              New LMS course →
+            </a>
             {user.canSell ? (
               <a href="/premium">Promote a product →</a>
             ) : (
@@ -40,11 +44,14 @@ export default function Shop({
             )}
           </div>
         )}
-        <Cards
-          rows={rows}
-          edit={view === "products"}
-          wishlist={view === "wishlists"}
-        />
+        {view === "products" && <CourseLinks courses={props.courses} edit />}
+        {(rows.length > 0 || !props.courses?.length) && (
+          <Cards
+            rows={rows}
+            edit={view === "products"}
+            wishlist={view === "wishlists"}
+          />
+        )}
         {!!shared.length && (
           <>
             <h2>Shared with me</h2>

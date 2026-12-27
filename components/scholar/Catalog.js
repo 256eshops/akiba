@@ -1,3 +1,4 @@
+import { useCategories } from "../CategoryContext";
 import { useState } from "react";
 import {
   GraduationCap,
@@ -8,7 +9,7 @@ import {
   BookOpen,
   LockKeyhole,
 } from "lucide-react";
-import { coursePath } from "../../lib/scholar/model";
+import { coursePath, courseFilters } from "../../lib/scholar/model";
 import { Preview } from "./Editor";
 import { Progress, Cover, CertLink, post, useTask } from "./Shared";
 
@@ -112,20 +113,38 @@ function Card({ row, view }) {
     </article>
   );
 }
-export function Catalog({ view, user, rows, search, page, more }) {
+export function Catalog({
+  view,
+  user,
+  rows,
+  search,
+  page,
+  more,
+  category = "",
+  filters,
+  sort,
+}) {
+  const { categoryName } = useCategories();
+  const filter = courseFilters({ filters, category, sort });
+  const query = filter.category
+    ? "?category=" + encodeURIComponent(category)
+    : "";
   const studio = view === "studio",
     learning = view === "learning",
     admin = view === "admin";
-  const pageUrl = (p) => "?" + new URLSearchParams({ q: search, page: p });
+  const pageUrl = (p) =>
+    "?" + new URLSearchParams({ ...filter, q: search, page: p });
   return (
     <div className="sc-stack">
       {view === "catalog" ? (
         <>
-          <a href="/discover?category=scholar">← Scholar resources</a>
+          <a href={"/discover" + query}>
+            ← {filter.category ? categoryName(category) : "Explore"}
+          </a>
           <section className="sc-hero">
             <div>
               <span className="sc-kicker">AKIBA Scholar</span>
-              <h1>Courses</h1>
+              <h1>{filter.category ? categoryName(category) : "Courses"}</h1>
               <p>Learn at your own pace with AKIBA instructors.</p>
             </div>
             <img src="/images/collections/scholar.webp" alt="" />
@@ -144,7 +163,7 @@ export function Catalog({ view, user, rows, search, page, more }) {
             </a>
           )}
           {!learning && user?.vendorStatus !== "suspended" && (
-            <a href="/scholar/new" className="ak-cta">
+            <a href={"/scholar/new" + query} className="ak-cta">
               <Plus size={17} />
               Create course
             </a>
@@ -153,6 +172,9 @@ export function Catalog({ view, user, rows, search, page, more }) {
       )}
       {(admin || view === "catalog") && (
         <form className="sc-search">
+          {Object.entries(filter).map(([name, value]) => (
+            <input type="hidden" key={name} name={name} value={value} />
+          ))}
           <Search size={18} />
           <input
             type="search"
@@ -163,6 +185,9 @@ export function Catalog({ view, user, rows, search, page, more }) {
           />
           <button className="ak-cta">Search</button>
         </form>
+      )}
+      {!!Object.keys(filter).length && (
+        <a href="/scholar">Browse all courses →</a>
       )}
       {rows.length ? (
         <div className="sc-grid">
@@ -183,7 +208,9 @@ export function Catalog({ view, user, rows, search, page, more }) {
                   : "No published courses yet"}
           </h2>
           {search ? (
-            <a href={admin ? "/admin/courses" : "/scholar"}>Clear search</a>
+            <a href={admin ? "/admin/courses" : "/scholar" + query}>
+              Clear search
+            </a>
           ) : studio ? (
             <p>
               Build sections, upload resources and set the rules for completion.
@@ -191,9 +218,7 @@ export function Catalog({ view, user, rows, search, page, more }) {
           ) : learning ? (
             <a href="/scholar">Find a course →</a>
           ) : (
-            !admin && (
-              <a href="/discover?category=scholar">Explore study resources →</a>
-            )
+            !admin && <a href={"/discover" + query}>Explore products →</a>
           )}
         </div>
       )}
