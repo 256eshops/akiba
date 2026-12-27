@@ -11,7 +11,13 @@ import {
 } from "lucide-react";
 import { Share, useAction } from "./Uganda";
 import { api, price, When, Pager, SearchBox } from "./EventShared";
-import { eventTime, localInput, saleState } from "../lib/event-format";
+import {
+  coverMaxEdge,
+  coverBase64Limit,
+  eventTime,
+  localInput,
+  saleState,
+} from "../lib/event-format";
 
 async function encodePhoto(file) {
   if (!file?.size) return;
@@ -20,16 +26,74 @@ async function encodePhoto(file) {
     throw Error("Use a JPG, PNG or WebP image.");
   });
   const canvas = document.createElement("canvas");
-  canvas.width = 1200;
-  canvas.height = 630;
-  const scale = Math.max(1200 / photo.width, 630 / photo.height);
-  const width = photo.width * scale,
-    height = photo.height * scale;
-  canvas
-    .getContext("2d")
-    .drawImage(photo, (1200 - width) / 2, (630 - height) / 2, width, height);
-  photo.close();
-  return canvas.toDataURL("image/jpeg", 0.88).split(",")[1];
+  try {
+    const scale = Math.min(
+      1,
+      coverMaxEdge / Math.max(photo.width, photo.height),
+    );
+    canvas.width = Math.max(1, Math.round(photo.width * scale));
+    canvas.height = Math.max(1, Math.round(photo.height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+  } finally {
+    photo.close();
+  }
+  // Keep detailed posters within the API payload limit without trimming them.
+  for (const quality of [0.88, 0.78, 0.68]) {
+    const data = canvas.toDataURL("image/jpeg", quality).split(",")[1];
+    if (data && data.length < coverBase64Limit) return data;
+  }
+  throw Error("Choose a smaller cover image.");
+}
+
+function CoverUpload({ current }) {
+  const [preview, setPreview] = useState("");
+  const [remove, setRemove] = useState(false);
+  useEffect(() => {
+    if (preview) return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+  const src = preview || (!remove && current);
+  return (
+    <>
+      <label>
+        Cover photo (optional)
+        <input
+          type="file"
+          name="flyer"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) => {
+            const file = event.target.files[0];
+            setPreview(file ? URL.createObjectURL(file) : "");
+          }}
+        />
+      </label>
+      <small>
+        JPG, PNG or WebP up to 12 MB. Portrait, square and landscape images keep
+        their full frame.
+      </small>
+      {src && (
+        <div className="ev-image">
+          <img
+            src={src}
+            alt={preview ? "New event cover preview" : "Current event cover"}
+          />
+        </div>
+      )}
+      {current && !preview && (
+        <label className="ak-option">
+          <input
+            type="checkbox"
+            name="remove"
+            checked={remove}
+            onChange={(event) => setRemove(event.target.checked)}
+          />{" "}
+          Remove current photo
+        </label>
+      )}
+    </>
+  );
 }
 
 export function EventEditor({ event: e, wallet, user, mode }) {
@@ -140,28 +204,7 @@ export function EventEditor({ event: e, wallet, user, mode }) {
             maxLength={4000}
           />
         </label>
-        <label>
-          Cover photo (optional)
-          <input
-            type="file"
-            name="flyer"
-            accept="image/jpeg,image/png,image/webp"
-          />
-        </label>
-        <small>
-          Use a landscape photo under 12 MB. The center will be cropped to 1200
-          × 630.
-        </small>
-        {e?.cover?.startsWith("/") && (
-          <>
-            <div className="ev-image">
-              <img src={e.cover} alt="Current event cover" />
-            </div>
-            <label className="ak-option">
-              <input type="checkbox" name="remove" /> Remove current photo
-            </label>
-          </>
-        )}
+        <CoverUpload current={e?.cover?.startsWith("/") ? e.cover : ""} />
         <label>
           Or link a cover image
           <input
