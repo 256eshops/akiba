@@ -23,6 +23,7 @@ import {
   Store,
   Gift,
 } from "lucide-react";
+import { MobileNavigation } from "./MarketplaceNavigation";
 import AccountMenu from "./AccountMenu";
 import SaleAlerts from "./SaleAlerts";
 import { roleNames } from "../lib/permissions";
@@ -232,6 +233,7 @@ export default function Workspace({ area, user, active, items, children }) {
         </header>
         {children}
       </div>
+      <MobileNavigation view={area === "Customer" ? active : undefined} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 .akiba.aa {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
-  padding: 0;
+  padding-bottom: var(--ak-dock-space, 0px);
   background: #f6f7f3;
   font-size: 15px;
   --edge: #dce3db;
