@@ -4,7 +4,14 @@ import { ugx } from "../lib/market";
 import { money } from "../lib/price";
 import { eventTime } from "../lib/event-format";
 
-export default function VendorOverview({ vendor, paid, now, earnings, mode }) {
+export default function VendorOverview({
+  user,
+  vendor,
+  paid,
+  now,
+  earnings,
+  mode,
+}) {
   const { events, products, ugxSales } = vendor;
   const [showAll, setShowAll] = useState(false);
   const usd = new Map();
@@ -40,6 +47,14 @@ export default function VendorOverview({ vendor, paid, now, earnings, mode }) {
           </a>
         </nav>
       </div>
+      {!user.vendorApproved && user.vendorStatus !== "pending" && (
+        <p className="ug-note">
+          You can sell now and finish your details later.
+          <a className="ug-link" href="/account?apply=1">
+            Complete your seller profile
+          </a>
+        </p>
+      )}
       <div className="ak-vendor-totals">
         {[
           ["UGX product sales", ugx(ugxSales), "/earn?view=vendor"],

@@ -27,7 +27,7 @@ export function VerificationNotice({ user }) {
         <p>
           {pending
             ? "Keep working on your drafts while we review your details."
-            : "Save private drafts now. AKIBA checks your identity and payout details before you can publish."}
+            : "Save private drafts now and finish your seller profile later. AKIBA checks your identity and payout details before you can publish."}
         </p>
         <a href={"/account?apply=1"}>
           {pending
