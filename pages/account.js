@@ -11,6 +11,7 @@ import { useState } from "react";
 import Workspace from "../components/Workspace";
 import VendorForm from "../components/VendorForm";
 import { member, query } from "../lib/db";
+import { privateProfile } from "../lib/vendor-profile";
 import { masked } from "../lib/uganda";
 
 export async function getServerSideProps({ req, res, query: q }) {
@@ -54,26 +55,64 @@ export async function getServerSideProps({ req, res, query: q }) {
       user,
       apply,
       application: application || null,
+      profile: await privateProfile(user.id),
+      saved: q.saved === "1",
       name: customer?.full_name || "",
       phone: wallet?.phone || "",
     },
   };
 }
 
-function Application({ name, phone }) {
-  const [company, setCompany] = useState(false);
+function Photo({ label, kind, exists, required }) {
+  return (
+    <div className="ug-stack">
+      <label>
+        {label}
+        <input
+          name={kind}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          required={required && !exists}
+        />
+      </label>
+      {!!exists && (
+        <div className="ug-row">
+          <a
+            href={"/api/vendor-photo?kind=" + kind}
+            target="_blank"
+            rel="noreferrer"
+          >
+            View saved photo
+          </a>
+          <label className="ak-consent">
+            <input
+              type="checkbox"
+              name={kind === "portrait" ? "removePortrait" : "removeDocument"}
+            />
+            Remove saved photo
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+function Application({ name, phone, profile, optional }) {
+  const data = profile?.details || {};
+  const [company, setCompany] = useState(data.kind === "business");
   return (
     <VendorForm>
-      <h2>Verify your seller details</h2>
+      <input type="hidden" name="version" value={profile?.version || 0} />
+      <h2>Complete your seller profile</h2>
       <p>
-        AKIBA reviewers use these private details to check your identity,
-        resolve complaints and verify who should be paid. They may contact you
-        at your verified email. Never submit ID scans, PINs or passwords here.
+        Save a private draft and finish later. When you submit it, AKIBA
+        reviewers can check your identity, resolve complaints and confirm who
+        should be paid. Never share PINs or passwords.
       </p>
       <label>
         Applicant type
         <select
           name="kind"
+          defaultValue={data.kind || "individual"}
           onChange={(e) => setCompany(e.target.value === "business")}
         >
           <option value="individual">Individual</option>
@@ -84,21 +123,46 @@ function Application({ name, phone }) {
         {company ? "Authorised representative’s legal name" : "Full legal name"}
         <input
           name="name"
-          defaultValue={name}
+          defaultValue={data.name ?? name}
           autoComplete="name"
           required
           maxLength={120}
         />
       </label>
+      <label>
+        Date of birth
+        <input
+          type="date"
+          name="birthDate"
+          min="1900-01-01"
+          autoComplete="bday"
+          defaultValue={data.birthDate}
+          required
+        />
+      </label>
+      <label>
+        Gender (optional)
+        <input name="gender" maxLength={40} defaultValue={data.gender} />
+      </label>
       {company && (
         <>
           <label>
             Registered business name
-            <input name="business" required maxLength={120} />
+            <input
+              name="business"
+              defaultValue={data.business}
+              required
+              maxLength={120}
+            />
           </label>
           <label>
             Business registration number
-            <input name="registration" required maxLength={120} />
+            <input
+              name="registration"
+              defaultValue={data.registration}
+              required
+              maxLength={120}
+            />
           </label>
         </>
       )}
@@ -107,7 +171,7 @@ function Application({ name, phone }) {
         <input
           name="country"
           autoComplete="country-name"
-          defaultValue="Uganda"
+          defaultValue={data.country ?? "Uganda"}
           required
           maxLength={80}
         />
@@ -116,6 +180,7 @@ function Application({ name, phone }) {
         City or district
         <input
           name="city"
+          defaultValue={data.city}
           autoComplete="address-level2"
           required
           maxLength={80}
@@ -125,6 +190,7 @@ function Application({ name, phone }) {
         Phone with country code
         <input
           name="phone"
+          defaultValue={data.phone}
           type="tel"
           placeholder="+256…"
           autoComplete="tel"
@@ -134,14 +200,20 @@ function Application({ name, phone }) {
       </label>
       <label>
         What products or events will you offer?
-        <textarea required name="goods" rows={3} maxLength={300} />
+        <textarea
+          required
+          name="goods"
+          defaultValue={data.goods}
+          rows={3}
+          maxLength={300}
+        />
       </label>
       <label>
         Legal name on the payout account
         <input
           required
           name="beneficiary"
-          defaultValue={company ? "" : name}
+          defaultValue={data.beneficiary ?? (company ? "" : name)}
           key={String(company)}
           maxLength={120}
         />
@@ -152,7 +224,7 @@ function Application({ name, phone }) {
           type="tel"
           name="wallet"
           readOnly={!!phone}
-          defaultValue={phone}
+          defaultValue={phone || data.wallet || ""}
           placeholder="+256…"
         />
       </label>
@@ -161,6 +233,32 @@ function Application({ name, phone }) {
         beneficiary. You must also verify it by SMS when linking the wallet. For
         USD payouts, complete Stripe onboarding.
       </small>
+      <h3>Private identity photos</h3>
+      <small>
+        JPG, PNG or WebP up to 15 MB each. Use a clear photo of the side with
+        your name and picture. Only you and authorised reviewers can see
+        submitted photos. AKIBA removes them after approval or rejection.
+      </small>
+      <Photo
+        kind="portrait"
+        label="Seller photo (optional)"
+        exists={profile?.portrait}
+      />
+      <label>
+        Government ID type
+        <select name="idType" required defaultValue={data.idType || ""}>
+          <option value="">Choose an ID type</option>
+          <option>National ID</option>
+          <option>Passport</option>
+          <option>Driving licence</option>
+        </select>
+      </label>
+      <Photo
+        kind="document"
+        label="ID photo"
+        exists={profile?.document}
+        required
+      />
       <label className="ak-consent">
         <input type="checkbox" required value="yes" name="accept" />
         <span>
@@ -171,8 +269,11 @@ function Application({ name, phone }) {
           .
         </span>
       </label>
-      <button value="apply" className="ak-cta">
-        Submit for review
+      <button value="saveProfile" formNoValidate>
+        Save and finish later
+      </button>
+      <button value="completeProfile" className="ak-cta">
+        {optional ? "Complete profile" : "Submit for review"}
       </button>
     </VendorForm>
   );
@@ -246,6 +347,15 @@ function CustomerHome({ user, name, recent }) {
           )}
         </section>
         <div className="ak-customer-links">
+          {user.vendorStatus !== "suspended" && (
+            <a href="/account?apply=1">
+              <Store size={18} />
+              {user.vendorApproved || user.vendorStatus === "pending"
+                ? "Seller verification"
+                : "Complete seller profile"}
+              <ArrowRight size={16} />
+            </a>
+          )}
           <a href="/saved">
             <Bookmark size={18} />
             Saved products
@@ -270,6 +380,8 @@ function CustomerHome({ user, name, recent }) {
 export default function Account({
   user,
   application,
+  profile,
+  saved,
   apply,
   name,
   phone,
@@ -277,7 +389,7 @@ export default function Account({
 }) {
   if (!apply) return <CustomerHome {...{ user, name, recent }} />;
   const state = application?.state;
-  const suspended = state === "suspended";
+  const suspended = user.vendorStatus === "suspended";
   return (
     <Workspace
       area={suspended ? "Customer" : "Vendor"}
@@ -290,11 +402,18 @@ export default function Account({
       <main className="ak-wrap ug-page ug-stack ak-support">
         <h1>Seller verification</h1>
         <section className="ug-card ug-stack">
-          {state && <span className="ak-kicker">{state}</span>}
+          {saved && !!profile && !profile.application && (
+            <p role="status">
+              Draft saved. You can finish your profile here later.
+            </p>
+          )}
+          {state && !suspended && state !== "pending" && (
+            <span className="ak-kicker">{state}</span>
+          )}
           {state && state !== "approved" && application.note && (
             <p className="ug-note">{application.note}</p>
           )}
-          {user.canSell && !user.vendorApproved ? (
+          {user.canSell && !user.vendorApproved && (
             <>
               <h2>Seller verification is optional</h2>
               <p>
@@ -306,6 +425,12 @@ export default function Account({
                 <a href="/payouts">Stripe payouts</a>
               </div>
             </>
+          )}
+          {suspended ? (
+            <p>
+              Publishing and vendor payouts are paused.{" "}
+              <a href="/support">Contact support to appeal</a>.
+            </p>
           ) : user.vendorApproved ? (
             <>
               <h2>Approved vendor</h2>
@@ -325,18 +450,25 @@ export default function Account({
               </div>
             </>
           ) : state === "pending" ? (
-            <p>
-              Application received. A reviewer must check your identity and
-              payout details before you can publish. Check here for the
-              decision.
-            </p>
-          ) : state === "suspended" ? (
-            <p>
-              Publishing and vendor payouts are paused.{" "}
-              <a href="/support">Contact support to appeal</a>.
-            </p>
+            <>
+              <h2>
+                {profile?.application
+                  ? "Profile complete"
+                  : "Application received"}
+              </h2>
+              <p>
+                {user.canSell
+                  ? "Selling is automatically enabled. Identity and payout checks are pending."
+                  : "Application received. A reviewer must check your identity and payout details before you can publish. Check here for the decision."}
+              </p>
+            </>
           ) : (
-            <Application name={name} phone={phone} />
+            <Application
+              name={name}
+              phone={phone}
+              profile={profile}
+              optional={user.canSell}
+            />
           )}
         </section>
       </main>

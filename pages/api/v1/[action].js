@@ -16,6 +16,7 @@ import { storeKey } from "../../../lib/categories";
 import { review, importStatements } from "../../../lib/review";
 import { member, query, transaction } from "../../../lib/db";
 import { device, getOrder, checkMode } from "../../../lib/vault";
+import { authKit } from "../../../lib/workos";
 import { paymentMode, requireValue as check } from "../../../lib/ak-config";
 import {
   walletAction,
@@ -121,6 +122,29 @@ export default async function handler(req, res) {
       );
     }
     const user = await member(req);
+    if (action === "password-link") {
+      check(user, "Sign in first.", 401);
+      // Only the session owner's verified address. Never expose the reset token.
+      const [slot] = await query(
+        `INSERT INTO ak_runtime(name,setting) VALUES($1,$2)
+        ON CONFLICT(name) DO UPDATE SET setting=excluded.setting
+        WHERE CAST(ak_runtime.setting AS bigint)<$3 RETURNING name`,
+        "password-link:" + user.id,
+        String(Date.now()),
+        Date.now() - 60000,
+      );
+      check(slot, "Wait a minute before requesting another email.", 429);
+      try {
+        await authKit().createPasswordReset({ email: user.email });
+      } catch {
+        check(
+          false,
+          "Could not request the email. Try again in a minute.",
+          502,
+        );
+      }
+      return res.json({ ok: true });
+    }
     if (action === "seller-settings")
       return res.json(await saveVerification(user, body));
     if (action === "admin") return res.json(await adminAction(user, body));

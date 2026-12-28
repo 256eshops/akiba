@@ -121,6 +121,10 @@ export default function AccountMenu({ user, area, sell }) {
             </>
           ) : (
             <>
+              <a href={"/api/auth/google" + next}>
+                <KeyRound size={18} />
+                Continue with Google
+              </a>
               <a href={"/login" + next}>
                 <UserRound size={18} />
                 Sign in

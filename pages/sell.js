@@ -59,14 +59,25 @@ export default function Sell({ user, origin, offers, enabled, required }) {
               </a>
             ) : (
               <>
-                <a className="ak-cta" href="/signup?next=/dashboard">
-                  Create account
+                <a className="ak-cta" href="/api/auth/google?next=/dashboard">
+                  Continue with Google
                 </a>
+                <a href="/signup?next=/dashboard">Create account</a>
                 <a href="/login?next=/dashboard">Sign in</a>
               </>
             )}
           </div>
         </PageIntro>
+        {!user && (
+          <p className="ug-note">
+            Email unavailable at sign-up? If you used Google before, choose
+            Continue with Google. For an existing password,{" "}
+            <a className="ug-link" href="/login?next=/dashboard">
+              sign in or reset it
+            </a>
+            .
+          </p>
+        )}
         <div className="ak-offers">
           <section className="ak-standard">
             <span className="ak-kicker">Standard</span>

@@ -21,10 +21,9 @@ function Decision({ item }) {
       {pending && (
         <>
           <p>
-            Check government ID and authority to act for any business through a
-            secure channel. Verify the beneficiary and any Mobile Money number
-            against the provider record. Store only a private case reference
-            here.
+            Check the ID and any business authority. Verify the beneficiary and
+            Mobile Money number against provider records. Record only a private
+            case reference. The decision removes uploaded identity photos.
           </p>
           <label>
             Verification case reference
@@ -76,6 +75,8 @@ export default function Vendors({
   applications,
   reports,
   decisions,
+  profile,
+  held,
 }) {
   return (
     <Admin user={user} section="vendors">
@@ -92,7 +93,8 @@ export default function Vendors({
                 <b>
                   {v.legal_name} · {v.state}
                 </b>
-                {v.email} · {eventTime(v.submitted)} EAT
+                {v.email}{" "}
+                {v.submitted && " · " + eventTime(v.submitted) + " EAT"}
               </a>
             ))}
             <div className="ug-row">
@@ -105,6 +107,28 @@ export default function Vendors({
             <a href="/admin/vendors">All applications</a>
             <h2>{seller.email}</h2>
             <small>Member {seller.id}</small>
+            {held && <strong>Seller access on hold</strong>}
+            {user.id !== seller.id && (
+              <details className="ug-card">
+                <summary>
+                  {held ? "Release seller hold" : "Put seller on hold"}
+                </summary>
+                <VendorForm id={seller.id}>
+                  <p>
+                    {held
+                      ? "Releasing this hold leaves all other verification rules in place. Listings stay paused until republished."
+                      : "Pause listings, courses, events and seller payouts. Customer access stays active."}
+                  </p>
+                  <label>
+                    Internal reason
+                    <textarea required name="note" maxLength={500} />
+                  </label>
+                  <button value={held ? "releaseVendor" : "holdVendor"}>
+                    {held ? "Release hold" : "Confirm hold"}
+                  </button>
+                </VendorForm>
+              </details>
+            )}
             {reports.map((r) => (
               <article className="ug-card ug-stack" key={r.ticket}>
                 <b>
@@ -133,7 +157,8 @@ export default function Vendors({
                   {v.legal_name} · {v.state}
                 </h2>
                 <small>
-                  {v.email} · {eventTime(v.submitted)} EAT
+                  {v.email}{" "}
+                  {v.submitted && " · " + eventTime(v.submitted) + " EAT"}
                 </small>
                 <p>
                   {v.business
@@ -146,6 +171,40 @@ export default function Vendors({
                 <p>{v.goods}</p>
                 <b>Beneficiary · {v.beneficiary}</b>
                 <p>{v.wallet_phone || "No Mobile Money requested"}</p>
+                {profile?.application === v.id && (
+                  <>
+                    <p>Date of birth · {profile.details.birthDate}</p>
+                    {profile.details.gender && (
+                      <p>Gender · {profile.details.gender}</p>
+                    )}
+                    <div className="ug-row">
+                      {!!profile.portrait && (
+                        <a
+                          href={
+                            "/api/vendor-photo?kind=portrait&application=" +
+                            v.id
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          View seller photo
+                        </a>
+                      )}
+                      {!!profile.document && (
+                        <a
+                          href={
+                            "/api/vendor-photo?kind=document&application=" +
+                            v.id
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          View {profile.details.idType}
+                        </a>
+                      )}
+                    </div>
+                  </>
+                )}
                 {v.evidence && <p>Verification case · {v.evidence}</p>}
                 {v.member !== user.id &&
                   ["pending", "approved"].includes(v.state) && (

@@ -29,6 +29,16 @@ globalThis.fetch = async (input, init) => {
       ],
     });
   const body = await new Request(input, init).json();
+  if (
+    url.pathname === "/user_management/password_reset" &&
+    body.email === "google@example.org"
+  )
+    return Response.json({
+      object: "password_reset",
+      id: "reset_fixture",
+      password_reset_token: "mock-private-token",
+      email: body.email,
+    });
   if (url.pathname === "/user_management/sessions/revoke" && body.session_id)
     return new Response(null, { status: 204 });
   if (
