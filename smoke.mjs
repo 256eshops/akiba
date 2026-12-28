@@ -3610,3 +3610,44 @@ test("Google recovery, private profile drafts, reviewer photos and reversible se
   assert.equal((await props(url, seller)).user.vendorApproved, true);
   assert.equal((await fetch(base + "/l/" + listing)).status, 404);
 });
+
+test("Seller review and learning keep working during the private profile rollout", async (t) => {
+  const { base, dir, signIn, get, account } = await storefront(t, false);
+  const seller = await signIn("signup", account());
+  const admin = await signIn("login", { email: "review@example.org" });
+  const db = new DatabaseSync(join(dir, "test.sqlite"));
+  t.after(() => db.close());
+  db.exec(
+    "ALTER TABLE ak_vendor_profiles RENAME TO staged_vendor_profiles; ALTER TABLE ak_learner_profiles RENAME TO staged_learner_profiles;",
+  );
+  const form = await get("/account?apply=1", seller);
+  assert.doesNotMatch(form, /Private identity photos|Save and finish later/);
+  assert.match(form, /Submit for review/);
+  await vendor(base, seller, { action: "saveProfile" }, 503);
+  const { id } = await vendor(base, seller, application);
+  assert.match(await get("/admin/vendors", admin), /Example Vendor/);
+  const { member } = db
+    .prepare("SELECT member FROM ak_vendor_applications WHERE id=?")
+    .get(id);
+  assert.match(
+    await get("/admin/vendors?member=" + member, admin),
+    /Approve vendor/,
+  );
+  await vendor(base, admin, { ...decision, id });
+  assert.match(await get("/account?apply=1", seller), /Approved vendor/);
+  assert.doesNotMatch(
+    await get("/scholar/learning", seller),
+    /My learner profile/,
+  );
+  const res = await fetch(base + "/api/scholar/course", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", cookie: seller },
+    body: JSON.stringify({ action: "profile", name: "Example User" }),
+  });
+  assert.equal(res.status, 503);
+  db.exec(
+    "ALTER TABLE staged_vendor_profiles RENAME TO ak_vendor_profiles; ALTER TABLE staged_learner_profiles RENAME TO ak_learner_profiles;",
+  );
+  assert.match(await get("/scholar/learning", seller), /My learner profile/);
+  assert.match(await get("/account?apply=1", admin), /Save and finish later/);
+});

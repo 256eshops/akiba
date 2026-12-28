@@ -10,7 +10,7 @@ import Head from "next/head";
 import { useState } from "react";
 import Workspace from "../components/Workspace";
 import VendorForm from "../components/VendorForm";
-import { member, query } from "../lib/db";
+import { member, query, profilesReady } from "../lib/db";
 import { privateProfile } from "../lib/vendor-profile";
 import { masked } from "../lib/uganda";
 
@@ -42,6 +42,7 @@ export async function getServerSideProps({ req, res, query: q }) {
     );
     return { props: { user, name: customer?.full_name || "", recent } };
   }
+  const ready = await profilesReady();
   const [application] = await query(
     "SELECT state,note,submitted,wallet_phone FROM ak_vendor_applications WHERE member=$1 ORDER BY submitted DESC LIMIT 1",
     user.id,
@@ -55,7 +56,8 @@ export async function getServerSideProps({ req, res, query: q }) {
       user,
       apply,
       application: application || null,
-      profile: await privateProfile(user.id),
+      ready,
+      profile: ready ? await privateProfile(user.id) : null,
       saved: q.saved === "1",
       name: customer?.full_name || "",
       phone: wallet?.phone || "",
@@ -96,7 +98,7 @@ function Photo({ label, kind, exists, required }) {
     </div>
   );
 }
-function Application({ name, phone, profile, optional }) {
+function Application({ name, phone, profile, optional, ready }) {
   const data = profile?.details || {};
   const [company, setCompany] = useState(data.kind === "business");
   return (
@@ -104,9 +106,9 @@ function Application({ name, phone, profile, optional }) {
       <input type="hidden" name="version" value={profile?.version || 0} />
       <h2>Complete your seller profile</h2>
       <p>
-        Save a private draft and finish later. When you submit it, AKIBA
-        reviewers can check your identity, resolve complaints and confirm who
-        should be paid. Never share PINs or passwords.
+        {ready && "Save a private draft and finish later. "}When you submit this
+        form, AKIBA reviewers can check your identity, resolve complaints and
+        confirm who should be paid. Never share PINs or passwords.
       </p>
       <label>
         Applicant type
@@ -129,21 +131,25 @@ function Application({ name, phone, profile, optional }) {
           maxLength={120}
         />
       </label>
-      <label>
-        Date of birth
-        <input
-          type="date"
-          name="birthDate"
-          min="1900-01-01"
-          autoComplete="bday"
-          defaultValue={data.birthDate}
-          required
-        />
-      </label>
-      <label>
-        Gender (optional)
-        <input name="gender" maxLength={40} defaultValue={data.gender} />
-      </label>
+      {ready && (
+        <>
+          <label>
+            Date of birth
+            <input
+              type="date"
+              name="birthDate"
+              min="1900-01-01"
+              autoComplete="bday"
+              defaultValue={data.birthDate}
+              required
+            />
+          </label>
+          <label>
+            Gender (optional)
+            <input name="gender" maxLength={40} defaultValue={data.gender} />
+          </label>
+        </>
+      )}
       {company && (
         <>
           <label>
@@ -233,32 +239,37 @@ function Application({ name, phone, profile, optional }) {
         beneficiary. You must also verify it by SMS when linking the wallet. For
         USD payouts, complete Stripe onboarding.
       </small>
-      <h3>Private identity photos</h3>
-      <small>
-        JPG, PNG or WebP up to 15 MB each. Use a clear photo of the side with
-        your name and picture. Only you and authorised reviewers can see
-        submitted photos. AKIBA removes them after approval or rejection.
-      </small>
-      <Photo
-        kind="portrait"
-        label="Seller photo (optional)"
-        exists={profile?.portrait}
-      />
-      <label>
-        Government ID type
-        <select name="idType" required defaultValue={data.idType || ""}>
-          <option value="">Choose an ID type</option>
-          <option>National ID</option>
-          <option>Passport</option>
-          <option>Driving licence</option>
-        </select>
-      </label>
-      <Photo
-        kind="document"
-        label="ID photo"
-        exists={profile?.document}
-        required
-      />
+      {ready && (
+        <>
+          <h3>Private identity photos</h3>
+          <small>
+            JPG, PNG or WebP up to 15 MB each. Use a clear photo of the side
+            with your name and picture. Only you and authorised reviewers can
+            see submitted photos. AKIBA removes them after approval or
+            rejection.
+          </small>
+          <Photo
+            kind="portrait"
+            label="Seller photo (optional)"
+            exists={profile?.portrait}
+          />
+          <label>
+            Government ID type
+            <select name="idType" required defaultValue={data.idType || ""}>
+              <option value="">Choose an ID type</option>
+              <option>National ID</option>
+              <option>Passport</option>
+              <option>Driving licence</option>
+            </select>
+          </label>
+          <Photo
+            kind="document"
+            label="ID photo"
+            exists={profile?.document}
+            required
+          />
+        </>
+      )}
       <label className="ak-consent">
         <input type="checkbox" required value="yes" name="accept" />
         <span>
@@ -269,11 +280,13 @@ function Application({ name, phone, profile, optional }) {
           .
         </span>
       </label>
-      <button value="saveProfile" formNoValidate>
-        Save and finish later
-      </button>
-      <button value="completeProfile" className="ak-cta">
-        {optional ? "Complete profile" : "Submit for review"}
+      {ready && (
+        <button value="saveProfile" formNoValidate>
+          Save and finish later
+        </button>
+      )}
+      <button value={ready ? "completeProfile" : "apply"} className="ak-cta">
+        {ready && optional ? "Complete profile" : "Submit for review"}
       </button>
     </VendorForm>
   );
@@ -380,6 +393,7 @@ function CustomerHome({ user, name, recent }) {
 export default function Account({
   user,
   application,
+  ready,
   profile,
   saved,
   apply,
@@ -467,6 +481,7 @@ export default function Account({
               name={name}
               phone={phone}
               profile={profile}
+              ready={ready}
               optional={user.canSell}
             />
           )}

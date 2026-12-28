@@ -1,4 +1,4 @@
-import { member, query } from "../../lib/db";
+import { member, query, profilesReady } from "../../lib/db";
 import { can } from "../../lib/permissions";
 
 export default async function handler(req, res) {
@@ -9,7 +9,11 @@ export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end();
   const user = await member(req);
   const { kind, application } = req.query;
-  if (!user || !["portrait", "document"].includes(kind))
+  if (
+    !user ||
+    !["portrait", "document"].includes(kind) ||
+    !(await profilesReady())
+  )
     return res.status(404).end();
   const review = typeof application === "string" && can(user, "vendors");
   if (application !== undefined && !review) return res.status(404).end();

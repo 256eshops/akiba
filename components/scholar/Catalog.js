@@ -252,7 +252,9 @@ export function Catalog({
           )}
         </div>
       )}
-      {learning && <LearnerProfile profile={learnerProfile} />}
+      {learning && learnerProfile && (
+        <LearnerProfile profile={learnerProfile} />
+      )}
       {(admin || view === "catalog") && (
         <form className="sc-search">
           {Object.entries(filter).map(([name, value]) => (
@@ -440,13 +442,17 @@ export function Course({
                 {course.certify &&
                   "It will appear on your certificate and its shareable verification page."}
               </small>
-              <details>
-                <summary>Learner profile (optional)</summary>
-                <LearnerFields profile={learnerProfile} />
-              </details>
-              <small>
-                We save these details in My learning for your next course.
-              </small>
+              {learnerProfile && (
+                <>
+                  <details>
+                    <summary>Learner profile (optional)</summary>
+                    <LearnerFields profile={learnerProfile} />
+                  </details>
+                  <small>
+                    We save these details in My learning for your next course.
+                  </small>
+                </>
+              )}
               {error}
               <button disabled={busy} className="ak-cta">
                 Enroll now
