@@ -69,13 +69,10 @@ export default function Sell({ user, origin, offers, enabled, required }) {
           </div>
         </PageIntro>
         {!user && (
-          <p className="ug-note">
-            Email unavailable at sign-up? If you used Google before, choose
-            Continue with Google. For an existing password,{" "}
-            <a className="ug-link" href="/login?next=/dashboard">
-              sign in or reset it
-            </a>
-            .
+          <p className="mt-4">
+            Email already in use? Choose Continue with Google if you joined with
+            Google. Otherwise,{" "}
+            <a href="/login?next=/dashboard">sign in or reset your password</a>.
           </p>
         )}
         <div className="ak-offers">

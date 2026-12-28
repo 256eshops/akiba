@@ -49,11 +49,10 @@ export default function VendorOverview({
       </div>
       {!user.vendorApproved && user.vendorStatus !== "pending" && (
         <p className="ug-note">
-          You can sell now.{" "}
+          You can sell now and finish your details later.
           <a className="ug-link" href="/account?apply=1">
             Complete your seller profile
-          </a>{" "}
-          or save your progress for later.
+          </a>
         </p>
       )}
       <div className="ak-vendor-totals">
