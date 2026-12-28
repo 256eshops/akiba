@@ -113,7 +113,89 @@ function Card({ row, view }) {
     </article>
   );
 }
+function LearnerFields({ profile }) {
+  return (
+    <div className="sc-stack">
+      <small>These optional details are private to you.</small>
+      <label>
+        Country
+        <input
+          name="country"
+          autoComplete="country-name"
+          defaultValue={profile.country}
+          maxLength={80}
+        />
+      </label>
+      <label>
+        School or organisation
+        <input
+          name="institution"
+          autoComplete="organization"
+          defaultValue={profile.institution}
+          maxLength={120}
+        />
+      </label>
+      <label>
+        Learning goal
+        <textarea
+          name="goal"
+          defaultValue={profile.goal}
+          rows={3}
+          maxLength={300}
+        />
+      </label>
+    </div>
+  );
+}
+
+function LearnerProfile({ profile }) {
+  const { busy, error, run } = useTask();
+  const [saved, setSaved] = useState(false);
+  return (
+    <details className="sc-panel" id="profile">
+      <summary>My learner profile</summary>
+      <form
+        method="post"
+        className="sc-stack"
+        onChange={() => setSaved(false)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const fields = Object.fromEntries(new FormData(e.currentTarget));
+          setSaved(false);
+          run(async () => {
+            await post({ action: "profile", ...fields });
+            setSaved(true);
+          });
+        }}
+      >
+        <label>
+          Full name
+          <input
+            name="name"
+            autoComplete="name"
+            defaultValue={profile.name}
+            minLength={2}
+            maxLength={100}
+            required
+          />
+        </label>
+        <small>
+          This name is used for new enrollments. Existing courses and
+          certificates keep the name you used when you enrolled.
+        </small>
+        <LearnerFields profile={profile} />
+        {error}
+        <button className="ak-cta" disabled={busy}>
+          Save learner profile
+        </button>
+        {saved && <p role="status">Learner profile saved.</p>}
+      </form>
+    </details>
+  );
+}
+
 export function Catalog({
+  learnerProfile,
   view,
   user,
   rows,
@@ -169,6 +251,9 @@ export function Catalog({
             </a>
           )}
         </div>
+      )}
+      {learning && learnerProfile && (
+        <LearnerProfile profile={learnerProfile} />
       )}
       {(admin || view === "catalog") && (
         <form className="sc-search">
@@ -237,6 +322,7 @@ export function Course({
   id,
   user,
   name,
+  learnerProfile,
   mine,
   enrolled,
   eligible,
@@ -328,12 +414,15 @@ export function Course({
             )
           ) : (
             <form
+              method="post"
               className="sc-stack"
               onSubmit={(e) => {
                 e.preventDefault();
-                const name = e.target.elements.namedItem("name").value;
+                const fields = Object.fromEntries(
+                  new FormData(e.currentTarget),
+                );
                 run(async () => {
-                  await post({ action: "enroll", id, name });
+                  await post({ action: "enroll", id, ...fields });
                   location.assign(path + "/learn");
                 });
               }}
@@ -353,6 +442,17 @@ export function Course({
                 {course.certify &&
                   "It will appear on your certificate and its shareable verification page."}
               </small>
+              {learnerProfile && (
+                <>
+                  <details>
+                    <summary>Learner profile (optional)</summary>
+                    <LearnerFields profile={learnerProfile} />
+                  </details>
+                  <small>
+                    We save these details in My learning for your next course.
+                  </small>
+                </>
+              )}
               {error}
               <button disabled={busy} className="ak-cta">
                 Enroll now

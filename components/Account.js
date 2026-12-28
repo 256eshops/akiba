@@ -1,4 +1,39 @@
+import { useState } from "react";
 import { Cards, Form } from "./Shared";
+function PasswordLink() {
+  const [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false);
+  async function request() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/v1/password-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json();
+      setMessage(
+        res.ok ? "Check your inbox for a link from WorkOS." : data.error,
+      );
+    } catch {
+      setMessage("Could not request the email. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="ug-stack">
+      <p>
+        Joined with Google? Keep using Google, or set a password for this same
+        account. There is no need to register again.
+      </p>
+      <button type="button" className="btn" disabled={busy} onClick={request}>
+        {busy ? "Requesting…" : "Email me a link to set or reset my password"}
+      </button>
+      {message && <p role="status">{message}</p>}
+    </div>
+  );
+}
 export default function Account({
   view,
   user,
@@ -14,10 +49,7 @@ export default function Account({
         <h1>Account security</h1>
         <section className="panel pad">
           <p>Signed in as {user.email} through WorkOS.</p>
-          <p>
-            To reset a password, sign out and choose “Forgot password” on the
-            WorkOS sign-in page.
-          </p>
+          <PasswordLink />
           <Form action="logout" label="Sign out" />
           <a href="/settings/advanced">Manage other devices</a>
         </section>
@@ -75,7 +107,15 @@ export default function Account({
     );
   return (
     <>
-      <h1>{"Seller profile"}</h1>
+      <h1>Seller profile</h1>
+      <a className="ug-link" href="/account?apply=1">
+        {user.vendorApproved
+          ? "View seller verification"
+          : user.vendorStatus === "pending"
+            ? "Check verification status"
+            : "Complete your private seller profile"}{" "}
+        →
+      </a>
       <p>
         {user.email} · <a href={"/creator/" + user.id}>View profile</a>
       </p>

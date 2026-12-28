@@ -195,7 +195,14 @@ export async function scholarTests(
   };
   const items = course.sections[0].lessons;
   const publish = { action: "publish", id, revision: 1, course };
-  const enroll = { action: "enroll", id, name: "Kato Musa" };
+  const enroll = {
+    action: "enroll",
+    id,
+    name: "Kato Musa",
+    country: "Uganda",
+    institution: "My private school",
+    goal: "Build a ledger",
+  };
   await t.test(
     "Scholar isolates private drafts, checks seller permissions and validates uploads",
     async () => {
@@ -306,7 +313,32 @@ export async function scholarTests(
     "Scholar enforces sequence, keeps notes private, accepts ranges and scores retries on the server",
     async () => {
       await post(enroll, buyer);
+      const mine = async () =>
+        (await getProps("/scholar/learning", buyer)).learnerProfile;
+      assert.equal((await mine()).goal, enroll.goal);
+      assert.equal((await mine()).institution, enroll.institution);
+      assert.doesNotMatch(
+        JSON.stringify(await getProps("/scholar/" + id)),
+        /My private school/,
+      );
+      await post({ action: "profile", name: "X" }, buyer, 400);
+      await post(
+        {
+          action: "profile",
+          name: "New learner name",
+          member: "someone-else",
+          goal: "Another goal",
+        },
+        buyer,
+      );
       await post(enroll, buyer);
+      assert.equal((await mine()).name, "New learner name");
+      assert.equal((await mine()).country, "Uganda");
+      assert.equal((await mine()).goal, "Another goal");
+      assert.notEqual(
+        (await getProps("/scholar/learning", other)).learnerProfile.name,
+        "New learner name",
+      );
       assert.equal(
         (await read()).course.sections[0].lessons[0].body,
         "Private field notes",

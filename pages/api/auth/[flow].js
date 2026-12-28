@@ -33,7 +33,7 @@ export default async function handler(req, res) {
   res.setHeader("Referrer-Policy", "no-referrer");
   if (req.method !== "GET") return res.status(405).end();
   const { flow, code, state } = req.query;
-  if (!["login", "signup", "callback"].includes(flow))
+  if (!["login", "signup", "google", "callback"].includes(flow))
     return res.status(404).end();
   const issues = authIssues();
   if (process.env.VERCEL && !databaseUrl())
@@ -72,16 +72,20 @@ export default async function handler(req, res) {
       return res.redirect(
         303,
         origin +
-          (flow === "signup" ? "/api/auth/signup" : "/login") +
+          (flow === "login" ? "/login" : "/api/auth/" + flow) +
           (params.size ? "?" + params : ""),
       );
     }
-    if (flow === "signup" && (await member(req)))
+    if (flow !== "login" && (await member(req)))
       return res.redirect(303, destination(req.query));
     const pkce = await kit.getAuthorizationUrlWithPKCE({
-      provider: "authkit",
       redirectUri: origin + "/api/auth/callback",
-      screenHint: flow === "signup" ? "sign-up" : "sign-in",
+      ...(flow === "google"
+        ? { provider: "GoogleOAuth" }
+        : {
+            provider: "authkit",
+            screenHint: flow === "signup" ? "sign-up" : "sign-in",
+          }),
     });
     const token = randomUUID();
     await query("DELETE FROM auth_flows WHERE expires<=$1", Date.now());

@@ -240,7 +240,14 @@ async function storefront(t, simulator = true) {
     const query = new URLSearchParams({ next });
     if (product) query.set("product", product);
     const res = await fetch(
-      base + (flow === "signup" ? "/signup" : "/login") + "?" + query,
+      base +
+        (flow === "google"
+          ? "/api/auth/google"
+          : flow === "signup"
+            ? "/signup"
+            : "/login") +
+        "?" +
+        query,
       {
         redirect: "manual",
       },
@@ -249,10 +256,13 @@ async function storefront(t, simulator = true) {
     const url = new URL(res.headers.get("location"));
     assert.equal(url.origin, "https://api.workos.com");
     const params = url.searchParams;
-    assert.equal(params.get("provider"), "authkit");
+    assert.equal(
+      params.get("provider"),
+      flow === "google" ? "GoogleOAuth" : "authkit",
+    );
     assert.equal(
       params.get("screen_hint"),
-      flow === "signup" ? "sign-up" : "sign-in",
+      flow === "google" ? null : flow === "signup" ? "sign-up" : "sign-in",
     );
     assert.equal(params.get("redirect_uri"), base + "/api/auth/callback");
     assert.equal(params.get("code_challenge_method"), "S256");
@@ -3449,4 +3459,195 @@ test("Each dashboard has its own navigation and highlights the current page", as
       ["/admin/roles", "/dashboard", "/library"].includes(link),
     ),
   );
+});
+
+test("Google recovery, private profile drafts, reviewer photos and reversible seller holds", async (t) => {
+  const { base, get, signIn, account, post } = await storefront(t, false);
+  const identity = { email: "google@example.org" };
+  const seller = await signIn("google", identity);
+  const admin = await signIn("login", { email: "review@example.org" });
+  const buyer = await signIn("signup", account());
+  const props = async (path, cookie) =>
+    JSON.parse(
+      (await get(path, cookie)).match(
+        /<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s,
+      )[1],
+    ).props.pageProps;
+  const send = async (path, body, cookie, status = 200) => {
+    const r = await fetch(base + "/api/v1/" + path, {
+      method: "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const result = await r.json();
+    assert.equal(r.status, status, JSON.stringify(result));
+    return result;
+  };
+  const { user } = await props("/account", seller);
+  assert.equal(
+    (await props("/account", await signIn("login", identity))).user.id,
+    user.id,
+  );
+  assert.match(await get("/settings/password", seller), /Email me a link/);
+  await send("password-link", {}, "", 401);
+  assert.deepEqual(
+    await send("password-link", { email: "attacker@example.org" }, seller),
+    { ok: true },
+  );
+  await send("password-link", {}, seller, 429);
+  await send("seller-settings", { required: false, previous: true }, admin);
+  const hold = { action: "holdVendor", id: user.id, note: "Review request" };
+  const review = "/admin/vendors?member=" + user.id;
+  const url = "/account?apply=1";
+  await vendor(base, buyer, hold, 403);
+  await vendor(
+    base,
+    admin,
+    { ...hold, id: (await props("/account", admin)).user.id },
+    409,
+  );
+  await vendor(base, admin, hold);
+  assert.equal((await props("/account", seller)).user.canSell, false);
+  assert.match(await get(url, seller), /payouts are paused/);
+  await vendor(base, seller, { action: "saveProfile" }, 403);
+  await vendor(base, admin, hold, 409);
+  await vendor(base, admin, { ...hold, action: "releaseVendor" });
+  assert.equal((await props("/account", seller)).user.canSell, true);
+  const jpeg =
+    "data:image/jpeg;base64," +
+    (
+      await sharp({
+        create: { width: 110, height: 96, channels: 3, background: "navy" },
+      })
+        .jpeg()
+        .toBuffer()
+    ).toString("base64");
+  const draft = {
+    action: "saveProfile",
+    name: "Private User",
+    birthDate: "1995-05-12",
+    document: jpeg,
+    gender: "Optional",
+  };
+  await vendor(base, seller, { ...draft, birthDate: "2021-02-29" }, 400);
+  await vendor(
+    base,
+    seller,
+    { ...draft, document: "data:image/jpeg;base64,abcd" },
+    400,
+  );
+  await vendor(base, seller, draft);
+  await vendor(base, seller, draft, 409);
+  assert.equal((await props(url, seller)).profile.details.name, draft.name);
+  assert.equal((await props(url, buyer)).profile, null);
+  assert.equal((await props(review, admin)).profile, null);
+  assert.ok(
+    (await props("/admin/vendors", admin)).queue.some(
+      (v) => v.member === user.id && v.state === "incomplete",
+    ),
+  );
+  assert.doesNotMatch(await get("/dashboard", seller), /Private User/);
+  assert.match(await get("/dashboard", seller), /Complete your seller profile/);
+  const photo = (cookie, path = "") =>
+    fetch(base + "/api/vendor-photo?kind=document" + path, {
+      headers: { cookie },
+    });
+  assert.equal((await photo(buyer)).status, 404);
+  assert.equal((await photo(admin, "&application=" + user.id)).status, 404);
+  const image = await photo(seller);
+  assert.equal(image.headers.get("content-type"), "image/jpeg");
+  assert.match(image.headers.get("cache-control"), /no-store/);
+  await vendor(base, seller, {
+    ...draft,
+    version: 1,
+    document: "",
+    removeDocument: true,
+  });
+  assert.equal((await photo(seller)).status, 404);
+  const complete = {
+    ...application,
+    version: 2,
+    action: "completeProfile",
+    birthDate: draft.birthDate,
+    idType: "Passport",
+  };
+  await vendor(base, seller, complete, 400);
+  const { id } = await vendor(base, seller, {
+    ...complete,
+    document: jpeg,
+    portrait: jpeg,
+  });
+  await vendor(base, seller, { ...draft, version: 3 }, 409);
+  assert.match(await get(url, seller), /Profile complete/);
+  assert.doesNotMatch(
+    await get("/dashboard", seller),
+    /Complete your seller profile/,
+  );
+  const submitted = await props(review, admin);
+  assert.equal(submitted.profile.details.idType, "Passport");
+  assert.equal((await photo(admin, "&application=" + id)).status, 200);
+  assert.equal((await photo(buyer, "&application=" + id)).status, 404);
+  assert.equal((await props(url, seller)).user.vendorApproved, false);
+  await vendor(base, admin, { ...decision, id });
+  assert.equal((await photo(admin, "&application=" + id)).status, 404);
+  assert.equal((await photo(seller)).status, 404);
+  assert.equal((await props(url, seller)).user.vendorApproved, true);
+  const product = {
+    title: "Reading guide",
+    body: "My book",
+    price: "1000",
+    category: "books",
+    published: "on",
+  };
+  await post("save", product, seller);
+  const listing = (await props("/products", seller)).rows[0].id;
+  await vendor(base, admin, hold);
+  assert.equal((await props(review, admin)).held, true);
+  assert.equal((await fetch(base + "/creator/" + user.id)).status, 404);
+  await post("save", product, seller, 403);
+  assert.equal((await fetch(base + "/l/" + listing)).status, 404);
+  await vendor(base, admin, { ...hold, action: "releaseVendor" });
+  assert.equal((await props(url, seller)).user.vendorApproved, true);
+  assert.equal((await fetch(base + "/l/" + listing)).status, 404);
+});
+
+test("Seller review and learning keep working during the private profile rollout", async (t) => {
+  const { base, dir, signIn, get, account } = await storefront(t, false);
+  const seller = await signIn("signup", account());
+  const admin = await signIn("login", { email: "review@example.org" });
+  const db = new DatabaseSync(join(dir, "test.sqlite"));
+  t.after(() => db.close());
+  db.exec(
+    "ALTER TABLE ak_vendor_profiles RENAME TO staged_vendor_profiles; ALTER TABLE ak_learner_profiles RENAME TO staged_learner_profiles;",
+  );
+  const form = await get("/account?apply=1", seller);
+  assert.doesNotMatch(form, /Private identity photos|Save and finish later/);
+  assert.match(form, /Submit for review/);
+  await vendor(base, seller, { action: "saveProfile" }, 503);
+  const { id } = await vendor(base, seller, application);
+  assert.match(await get("/admin/vendors", admin), /Example Vendor/);
+  const { member } = db
+    .prepare("SELECT member FROM ak_vendor_applications WHERE id=?")
+    .get(id);
+  assert.match(
+    await get("/admin/vendors?member=" + member, admin),
+    /Approve vendor/,
+  );
+  await vendor(base, admin, { ...decision, id });
+  assert.match(await get("/account?apply=1", seller), /Approved vendor/);
+  assert.doesNotMatch(
+    await get("/scholar/learning", seller),
+    /My learner profile/,
+  );
+  const res = await fetch(base + "/api/scholar/course", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", cookie: seller },
+    body: JSON.stringify({ action: "profile", name: "Example User" }),
+  });
+  assert.equal(res.status, 503);
+  db.exec(
+    "ALTER TABLE staged_vendor_profiles RENAME TO ak_vendor_profiles; ALTER TABLE staged_learner_profiles RENAME TO ak_learner_profiles;",
+  );
+  assert.match(await get("/scholar/learning", seller), /My learner profile/);
+  assert.match(await get("/account?apply=1", admin), /Save and finish later/);
 });
